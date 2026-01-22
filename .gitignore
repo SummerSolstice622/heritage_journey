@@ -20,7 +20,7 @@ tmp/
 
 # 前端
 node_modules/
-src/
+frontend/src/
 
 # 操作系统文件
 .DS_Store
