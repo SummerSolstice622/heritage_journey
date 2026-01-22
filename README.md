@@ -1,3 +1,4 @@
+<<<<<<< HEAD
 # 世界遗产浏览器 🌍
 
 一个快速搭建的 Vue3 前端 + Python Flask 后端的世界遗产展示网站。
@@ -180,3 +181,6 @@ Created with ❤️ for heritage enthusiasts
 ---
 
 **提示**：首次运行时会自动从 Excel 文件导入所有数据到 SQLite 数据库，后续运行直接使用数据库，无需重新导入。
+=======
+# life_tracker
+>>>>>>> origin/main
