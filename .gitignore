@@ -20,7 +20,11 @@ tmp/
 
 # 前端
 node_modules/
+frontend/node_modules/
 frontend/src/
+
+# IDE
+.claude/
 
 # 操作系统文件
 .DS_Store
