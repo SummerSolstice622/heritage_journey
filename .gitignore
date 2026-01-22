@@ -18,6 +18,10 @@ heritage.db
 # 临时目录
 tmp/
 
+# 前端
+node_modules/
+src/
+
 # 操作系统文件
 .DS_Store
 Thumbs.db
