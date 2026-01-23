@@ -9,7 +9,7 @@ from contextlib import contextmanager
 class DBHandler:
     """数据库操作封装类"""
 
-    def __init__(self, database: str = 'heritage.db'):
+    def __init__(self, database: str = '/Users/wangchao/Downloads/life_tracker/heritage.db'):
         self.database = database
 
     @contextmanager

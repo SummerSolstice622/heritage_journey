@@ -13,6 +13,11 @@ export const heritageAPI = {
     return api.get('/sites', { params })
   },
 
+  // 获取所有遗产（无分页，用于地图显示）
+  getAllSites(params = {}) {
+    return api.get('/sites/all', { params })
+  },
+
   // 获取所有国家（支持按已访问筛选）
   getCountries(params = {}) {
     return api.get('/countries', { params })

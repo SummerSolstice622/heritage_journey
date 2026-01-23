@@ -68,7 +68,20 @@
           </span>
         </div>
 
-        <!-- 遗产列表 -->
+        <!-- 视图切换 -->
+        <div class="view-tabs">
+          <el-radio-group v-model="viewMode" size="small">
+            <el-radio-button label="list" @click="switchToList">
+              <el-icon><List /></el-icon> 列表
+            </el-radio-button>
+            <el-radio-button label="map" @click="switchToMap">
+              <el-icon><Location /></el-icon> 地图
+            </el-radio-button>
+          </el-radio-group>
+        </div>
+
+        <!-- 遗产列表 / 地图 -->
+        <div v-if="viewMode === 'list'">
         <div v-if="loading" class="loading">
           <div class="spinner"></div>
           <p>加载中...</p>
@@ -86,6 +99,10 @@
             :site="site"
             @toggle-visit="toggleVisit"
           />
+        </div>
+        </div>
+        <div v-else class="map-container">
+          <div ref="mapContainer" class="map"></div>
         </div>
 
         <!-- 分页 -->
@@ -140,7 +157,9 @@
 </template>
 
 <script>
-import { ref, reactive, onMounted, watch } from 'vue'
+import { ref, reactive, onMounted, watch, nextTick } from 'vue'
+import L from 'leaflet'
+import 'leaflet/dist/leaflet.css'
 import { heritageAPI } from './api'
 import SiteCard from './components/SiteCard.vue'
 
@@ -149,6 +168,7 @@ export default {
   components: { SiteCard },
   setup() {
     const sites = ref([])
+    const mapSites = ref([])  // 用于地图显示的完整数据
     const countries = ref([])
     const categories = ref([])
     const years = ref([])
@@ -158,6 +178,9 @@ export default {
     const currentPage = ref(1)
     const pagination = ref(null)
     const byCategory = ref({})
+    const viewMode = ref('list')  // 'list' or 'map'
+    const mapContainer = ref(null)
+    let map = null
 
     // 日期弹窗相关
     const showDatePicker = ref(false)
@@ -265,6 +288,24 @@ export default {
         stats.value = response.data.data
       } catch (error) {
         console.error('获取统计信息失败:', error)
+      }
+    }
+
+    // 获取所有遗产用于地图显示
+    const fetchAllSitesForMap = async () => {
+      try {
+        const response = await heritageAPI.getAllSites({
+          country: filters.country || undefined,
+          category: filters.category || undefined,
+          date_inscribed: filters.date_inscribed || undefined,
+          search: filters.search || undefined,
+          visited: filters.visited_only ? 'true' : undefined,
+          visit_year: filters.visit_year || undefined
+        })
+        mapSites.value = response.data.data
+      } catch (error) {
+        console.error('获取地图数据失败:', error)
+        mapSites.value = []
       }
     }
 
@@ -412,10 +453,82 @@ export default {
     }
 
     // 监听
-    watch(currentPage, fetchSites)
-    watch(() => [filters.country, filters.category, filters.date_inscribed, filters.visit_year, filters.search, filters.visited_only], () => {
-      fetchSites()
+    watch(currentPage, () => {
+      if (viewMode.value === 'list') fetchSites()
     })
+    watch(() => [filters.country, filters.category, filters.date_inscribed, filters.visit_year, filters.search, filters.visited_only], async () => {
+      if (viewMode.value === 'list') {
+        fetchSites()
+      } else {
+        await fetchAllSitesForMap()  // 获取地图数据
+        if (map) addSiteMarkers()     // 刷新标记
+      }
+    })
+
+    // 初始化地图
+    const initMap = () => {
+      if (!mapContainer.value) return
+
+      // 销毁已存在的地图
+      if (map) {
+        map.remove()
+      }
+
+      // 创建地图
+      map = L.map(mapContainer.value).setView([20, 0], 2)
+
+      // 添加 OpenStreetMap 图层
+      L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+        attribution: '&copy; OpenStreetMap contributors'
+      }).addTo(map)
+
+      // 添加遗产标记
+      addSiteMarkers()
+    }
+
+    // 添加遗产标记到地图
+    const addSiteMarkers = () => {
+      if (!map) return
+
+      // 清除现有标记
+      map.eachLayer((layer) => {
+        if (layer instanceof L.Marker) {
+          map.removeLayer(layer)
+        }
+      })
+
+      // 为每个遗产添加标记（使用 mapSites 获取完整数据）
+      mapSites.value.forEach(site => {
+        if (site.longitude && site.latitude) {
+          const color = site.visit_date ? 'green' : 'blue'
+          const marker = L.marker([site.latitude, site.longitude])
+            .addTo(map)
+            .bindPopup(`
+              <div style="min-width: 200px;">
+                <h4 style="margin: 0 0 8px; font-weight: bold;">${site.name_zh || site.name_en}</h4>
+                <p style="margin: 0 0 4px; font-size: 12px;">${site.country_zh || site.country_en}</p>
+                <p style="margin: 0; font-size: 12px;">${site.category === 'C' ? '文化遗产' : site.category === 'N' ? '自然遗产' : '混合遗产'} | ${site.date_inscribed}</p>
+                ${site.visit_date ? `<p style="margin: 8px 0 0; color: green; font-size: 12px;">✓ 已到访: ${site.visit_date}</p>` : ''}
+              </div>
+            `)
+        }
+      })
+    }
+
+    // 切换到地图视图
+    const switchToMap = async () => {
+      viewMode.value = 'map'
+      // 先获取所有数据用于地图
+      await fetchAllSitesForMap()
+      nextTick(() => {
+        initMap()
+      })
+    }
+
+    // 切换到列表视图
+    const switchToList = () => {
+      viewMode.value = 'list'
+    }
 
     onMounted(() => {
       fetchSites()
@@ -427,15 +540,25 @@ export default {
     })
 
     return {
-      sites, countries, categories, years, visitYears, stats, loading, currentPage, pagination, byCategory,
+      sites, mapSites, countries, categories, years, visitYears, stats, loading, currentPage, pagination, byCategory,
       filters, showDatePicker, showUnvisitConfirm, selectedSite, selectedDate,
-      fetchSites, fetchCountries, fetchCategories, fetchYears, fetchVisitYears, fetchStats,
+      viewMode, mapContainer,
+      fetchSites, fetchCountries, fetchCategories, fetchYears, fetchVisitYears, fetchStats, fetchAllSitesForMap,
       onCountryChange, onCategoryChange, onDateInscribedChange, onVisitedChange, onVisitYearChange, openDatePicker, closeDatePicker,
-      confirmVisit, closeUnvisitConfirm, confirmUnvisit, toggleVisit, resetFilters
+      confirmVisit, closeUnvisitConfirm, confirmUnvisit, toggleVisit, resetFilters,
+      switchToList, switchToMap, initMap, addSiteMarkers
     }
   }
 }
 </script>
+
+<!-- 全局样式：防止弹窗导致页面抖动 -->
+<style>
+html, body {
+  overflow-y: scroll !important;
+  margin-right: calc(100vw - 100%);  /* 始终保留滚动条宽度，防止抖动 */
+}
+</style>
 
 <style scoped>
 .app-wrapper {
@@ -557,5 +680,31 @@ export default {
   .filter-row .el-input {
     width: 100% !important;
   }
+}
+
+.view-tabs {
+  margin-bottom: 20px;
+}
+
+.map-container {
+  height: 600px;
+  border-radius: 12px;
+  overflow: hidden;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.1);
+}
+
+.map {
+  height: 100%;
+  width: 100%;
+  z-index: 1;
+}
+
+/* 确保 Leaflet 弹窗样式正确 */
+:deep(.leaflet-popup-content-wrapper) {
+  border-radius: 8px;
+}
+
+:deep(.leaflet-popup-content) {
+  margin: 12px 16px;
 }
 </style>
