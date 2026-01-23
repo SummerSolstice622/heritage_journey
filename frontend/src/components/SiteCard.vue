@@ -13,7 +13,7 @@
     </div>
 
     <div class="site-meta">
-      <span class="badge badge-primary">{{ site.country_zh || site.country_en }}</span>
+      <span class="badge badge-primary">{{ site.country_zh }}</span>
       <span class="badge badge-primary">{{ site.category }}</span>
       <span class="badge badge-primary">{{ site.date_inscribed }}</span>
     </div>

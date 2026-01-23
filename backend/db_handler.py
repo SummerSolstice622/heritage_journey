@@ -52,7 +52,7 @@ class DBHandler:
         params = []
 
         if country:
-            query += ' AND s.country_en LIKE ?'
+            query += ' AND s.country_zh LIKE ?'
             params.append(f'%{country}%')
 
         if category:
@@ -123,7 +123,7 @@ class DBHandler:
 
             # 构建基础查询
             query = '''
-                SELECT DISTINCT s.country_en
+                SELECT DISTINCT s.country_zh
                 FROM sites s
                 LEFT JOIN visits v ON s.unique_number = v.unique_number
             '''
@@ -153,12 +153,12 @@ class DBHandler:
             # 拆分多国家，每行一个
             country_set = set()
             for row in rows:
-                for c in row['country_en'].split(','):
+                for c in row['country_zh'].split(','):
                     c = c.strip()
                     if c:
                         country_set.add(c)
 
-            return [{'country_en': c, 'country_zh': c} for c in sorted(country_set)]
+            return [{'country_zh': c} for c in sorted(country_set)]
 
     def get_categories(
         self,
@@ -192,7 +192,7 @@ class DBHandler:
 
             # 处理 country
             if country:
-                where_clauses.append('s.country_en LIKE ?')
+                where_clauses.append('s.country_zh LIKE ?')
                 params.append(f'%{country}%')
 
             # 组合 JOIN 和 WHERE
@@ -231,9 +231,9 @@ class DBHandler:
 
             if country:
                 if joins:
-                    query += ' ' + ' '.join(joins) + ' AND s.country_en LIKE ?'
+                    query += ' ' + ' '.join(joins) + ' AND s.country_zh LIKE ?'
                 else:
-                    query += ' WHERE s.country_en LIKE ?'
+                    query += ' WHERE s.country_zh LIKE ?'
                 params.append(f'%{country}%')
             elif joins:
                 query += ' ' + ' '.join(joins)
@@ -271,7 +271,7 @@ class DBHandler:
 
             # 添加其他过滤条件
             if country:
-                where_clauses.append('s.country_en LIKE ?')
+                where_clauses.append('s.country_zh LIKE ?')
                 params.append(f'%{country}%')
 
             if category:
@@ -372,10 +372,10 @@ class DBHandler:
             visited = cursor.fetchone()['visited']
 
             # 国家数
-            cursor.execute('SELECT country_en FROM sites')
+            cursor.execute('SELECT country_zh FROM sites')
             countries_set = set()
             for row in cursor.fetchall():
-                for c in row['country_en'].split(','):
+                for c in row['country_zh'].split(','):
                     c = c.strip()
                     if c:
                         countries_set.add(c)
