@@ -76,6 +76,33 @@ def get_sites(
     }
 
 
+@app.get("/api/sites/all")
+def get_all_sites(
+    country: str = Query('', description='国家名称'),
+    category: str = Query('', description='遗产类别 C/N/M'),
+    date_inscribed: str = Query('', description='列入年份'),
+    search: str = Query('', description='搜索关键词'),
+    visited: bool = Query(False, description='是否只显示已访问'),
+    visit_year: str = Query('', description='到访年份')
+):
+    """获取所有遗产（无分页，用于地图显示）"""
+    sites, total, by_category = db.get_sites(
+        country=country,
+        category=category,
+        date_inscribed=date_inscribed,
+        search=search,
+        visited_only=visited,
+        visit_year=visit_year,
+        page=1,
+        limit=1000  # 获取全部数据用于地图
+    )
+    return {
+        'success': True,
+        'data': sites,
+        'total': total
+    }
+
+
 @app.get("/api/countries", response_model=CountriesResponse)
 def get_countries(
     visited: bool = Query(False, description='是否只显示已访问的国家'),

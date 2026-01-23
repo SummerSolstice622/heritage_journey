@@ -15,8 +15,12 @@ class SiteResponse(BaseModel):
     name_zh: Optional[str]
     category: Optional[str]
     country_en: Optional[str]
+    country_zh: Optional[str]
     date_inscribed: Optional[int]
     short_description_en: Optional[str]
+    short_description_zh: Optional[str]
+    longitude: Optional[float]
+    latitude: Optional[float]
     visit_date: Optional[str]
 
     class Config:

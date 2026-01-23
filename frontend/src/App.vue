@@ -22,57 +22,39 @@
         <!-- 过滤和搜索 -->
         <div class="filter-bar card">
           <div class="filter-row">
-            <div class="filter-item">
-              <label>国家</label>
-              <select v-model="filters.country" @change="onCountryChange">
-                <option value="">所有国家</option>
-                <option v-for="country in countries" :key="country.country_en" :value="country.country_en">
-                  {{ country.country_zh || country.country_en }}
-                </option>
-              </select>
-            </div>
-            <div class="filter-item">
-              <label>类别</label>
-              <select v-model="filters.category" @change="onCategoryChange">
-                <option value="">所有类别</option>
-                <option v-for="cat in categories" :key="cat" :value="cat">
-                  {{ cat === 'C' ? '文化遗产 (C)' : cat === 'N' ? '自然遗产 (N)' : '混合遗产 (C/N)' }}
-                </option>
-              </select>
-            </div>
-            <div class="filter-item">
-              <label>列入年份</label>
-              <select v-model="filters.date_inscribed" @change="onDateInscribedChange">
-                <option value="">所有年份</option>
-                <option v-for="year in years" :key="year" :value="year">
-                  {{ year }}
-                </option>
-              </select>
-            </div>
-            <div class="filter-item">
-              <label>到访年份</label>
-              <select v-model="filters.visit_year" @change="onVisitYearChange">
-                <option value="">所有年份</option>
-                <option v-for="year in visitYears" :key="year" :value="year">
-                  {{ year }}
-                </option>
-              </select>
-            </div>
-            <div class="filter-item">
-              <label>搜索</label>
-              <input
-                v-model="filters.search"
-                @keyup.enter="currentPage = 1"
-                placeholder="输入名称..."
+            <el-select v-model="filters.country" @change="onCountryChange" placeholder="国家" clearable filterable style="width: 180px">
+              <el-option
+                v-for="country in countries"
+                :key="country.country_zh"
+                :label="country.country_zh"
+                :value="country.country_zh"
               />
-            </div>
-            <div class="filter-item checkbox-item">
-              <label>
-                <input type="checkbox" v-model="filters.visited_only" @change="onVisitedChange" />
-                只显示已到访
-              </label>
-            </div>
-            <button class="btn btn-sm" @click="resetFilters">清除</button>
+            </el-select>
+            <el-select v-model="filters.category" @change="onCategoryChange" placeholder="类别" clearable style="width: 140px">
+              <el-option label="所有类别" value="" />
+              <el-option
+                v-for="cat in categories"
+                :key="cat"
+                :label="cat === 'C' ? '文化遗产 (C)' : cat === 'N' ? '自然遗产 (N)' : '混合遗产 (C/N)'"
+                :value="cat"
+              />
+            </el-select>
+            <el-select v-model="filters.date_inscribed" @change="onDateInscribedChange" placeholder="列入年份" clearable style="width: 140px">
+              <el-option v-for="year in years" :key="year" :label="String(year)" :value="year" />
+            </el-select>
+            <el-select v-model="filters.visit_year" @change="onVisitYearChange" placeholder="到访年份" clearable style="width: 140px">
+              <el-option v-for="year in visitYears" :key="year" :label="String(year)" :value="year" />
+            </el-select>
+            <el-input
+              v-model="filters.search"
+              @keyup.enter="currentPage = 1"
+              placeholder="搜索名称..."
+              prefix-icon="Search"
+              clearable
+              style="width: 200px"
+            />
+            <el-checkbox v-model="filters.visited_only" @change="onVisitedChange">只显示已到访</el-checkbox>
+            <el-button type="primary" @click="resetFilters">清除</el-button>
           </div>
         </div>
 
@@ -86,7 +68,20 @@
           </span>
         </div>
 
-        <!-- 遗产列表 -->
+        <!-- 视图切换 -->
+        <div class="view-tabs">
+          <el-radio-group v-model="viewMode" size="small">
+            <el-radio-button label="list" @click="switchToList">
+              <el-icon><List /></el-icon> 列表
+            </el-radio-button>
+            <el-radio-button label="map" @click="switchToMap">
+              <el-icon><Location /></el-icon> 地图
+            </el-radio-button>
+          </el-radio-group>
+        </div>
+
+        <!-- 遗产列表 / 地图 -->
+        <div v-if="viewMode === 'list'">
         <div v-if="loading" class="loading">
           <div class="spinner"></div>
           <p>加载中...</p>
@@ -105,48 +100,54 @@
             @toggle-visit="toggleVisit"
           />
         </div>
+        </div>
+        <div v-else class="map-container">
+          <div ref="mapContainer" class="map"></div>
+        </div>
 
         <!-- 分页 -->
         <div v-if="pagination && pagination.pages > 1" class="pagination">
-          <button :disabled="currentPage === 1" @click="currentPage = 1">首页</button>
-          <button :disabled="currentPage === 1" @click="currentPage--">上一页</button>
-          <span class="page-info">第 {{ currentPage }} / {{ pagination.pages }} 页</span>
-          <button :disabled="currentPage === pagination.pages" @click="currentPage++">下一页</button>
-          <button :disabled="currentPage === pagination.pages" @click="currentPage = pagination.pages">末页</button>
+          <el-pagination
+            v-model:current-page="currentPage"
+            :page-size="12"
+            :total="pagination.total"
+            layout="prev, pager, next, jumper"
+          />
+          <span class="page-info">共 {{ pagination.total }} 处</span>
         </div>
       </div>
     </main>
 
     <!-- 日期选择弹窗 -->
-    <div v-if="showDatePicker" class="modal-overlay" @click="closeDatePicker">
-      <div class="modal" @click.stop>
-        <h3>选择访问日期</h3>
-        <p>{{ selectedSite?.name_zh || selectedSite?.name_en }}</p>
-        <input type="date" v-model="selectedDate" class="date-input" />
-        <div class="modal-actions">
-          <button class="btn" @click="closeDatePicker">取消</button>
-          <button class="btn btn-primary" @click="confirmVisit">确认</button>
-        </div>
-      </div>
-    </div>
+    <el-dialog v-model="showDatePicker" title="选择访问日期" width="360px" center>
+      <p class="dialog-site-name">{{ selectedSite?.name_zh || selectedSite?.name_en }}</p>
+      <el-date-picker
+        v-model="selectedDate"
+        type="date"
+        placeholder="选择日期"
+        format="YYYY/MM/DD"
+        value-format="YYYY-MM-DD"
+        style="width: 100%"
+      />
+      <template #footer>
+        <el-button @click="closeDatePicker">取消</el-button>
+        <el-button type="primary" @click="confirmVisit">确认</el-button>
+      </template>
+    </el-dialog>
 
     <!-- 取消到访确认弹窗 -->
-    <div v-if="showUnvisitConfirm" class="modal-overlay" @click="closeUnvisitConfirm">
-      <div class="modal modal-warning" @click.stop>
-        <div class="modal-icon">
-          <span class="icon">?</span>
-        </div>
-        <h3>取消到访标记</h3>
+    <el-dialog v-model="showUnvisitConfirm" title="取消到访标记" width="400px" center>
+      <div class="unvisit-content">
         <p>确定要取消 "{{ selectedSite?.name_zh || selectedSite?.name_en }}" 的到访标记吗？</p>
         <p class="visit-info" v-if="selectedSite?.visit_date">
           当前访问日期: {{ selectedSite.visit_date }}
         </p>
-        <div class="modal-actions">
-          <button class="btn" @click="closeUnvisitConfirm">否，取消</button>
-          <button class="btn btn-danger" @click="confirmUnvisit">是，确认取消</button>
-        </div>
       </div>
-    </div>
+      <template #footer>
+        <el-button @click="closeUnvisitConfirm">否，取消</el-button>
+        <el-button type="danger" @click="confirmUnvisit">是，确认取消</el-button>
+      </template>
+    </el-dialog>
 
     <!-- 底部 -->
     <footer class="app-footer">
@@ -156,7 +157,9 @@
 </template>
 
 <script>
-import { ref, reactive, onMounted, watch } from 'vue'
+import { ref, reactive, onMounted, watch, nextTick } from 'vue'
+import L from 'leaflet'
+import 'leaflet/dist/leaflet.css'
 import { heritageAPI } from './api'
 import SiteCard from './components/SiteCard.vue'
 
@@ -165,6 +168,7 @@ export default {
   components: { SiteCard },
   setup() {
     const sites = ref([])
+    const mapSites = ref([])  // 用于地图显示的完整数据
     const countries = ref([])
     const categories = ref([])
     const years = ref([])
@@ -174,6 +178,9 @@ export default {
     const currentPage = ref(1)
     const pagination = ref(null)
     const byCategory = ref({})
+    const viewMode = ref('list')  // 'list' or 'map'
+    const mapContainer = ref(null)
+    let map = null
 
     // 日期弹窗相关
     const showDatePicker = ref(false)
@@ -236,7 +243,9 @@ export default {
         if (filters.visited_only) params.visited = 'true'
         if (filters.visit_year) params.visit_year = filters.visit_year
         if (filters.date_inscribed) params.date_inscribed = filters.date_inscribed
+        console.log('[fetchCategories] params:', params)
         const response = await heritageAPI.getCategories(params)
+        console.log('[fetchCategories] response:', response.data.data)
         categories.value = response.data.data
       } catch (error) {
         console.error('获取类别列表失败:', error)
@@ -282,6 +291,24 @@ export default {
       }
     }
 
+    // 获取所有遗产用于地图显示
+    const fetchAllSitesForMap = async () => {
+      try {
+        const response = await heritageAPI.getAllSites({
+          country: filters.country || undefined,
+          category: filters.category || undefined,
+          date_inscribed: filters.date_inscribed || undefined,
+          search: filters.search || undefined,
+          visited: filters.visited_only ? 'true' : undefined,
+          visit_year: filters.visit_year || undefined
+        })
+        mapSites.value = response.data.data
+      } catch (error) {
+        console.error('获取地图数据失败:', error)
+        mapSites.value = []
+      }
+    }
+
     // 国家变化时更新其他下拉框选项（不清空任何已选条件）
     const onCountryChange = () => {
       currentPage.value = 1
@@ -305,6 +332,7 @@ export default {
     const onDateInscribedChange = () => {
       currentPage.value = 1
       // 不清空任何 filters
+      console.log('[date_inscribed change] visit_year:', filters.visit_year, 'date_inscribed:', filters.date_inscribed)
       fetchCountries()
       fetchCategories()
       fetchVisitYears()
@@ -425,10 +453,82 @@ export default {
     }
 
     // 监听
-    watch(currentPage, fetchSites)
-    watch(() => [filters.country, filters.category, filters.date_inscribed, filters.visit_year, filters.search, filters.visited_only], () => {
-      fetchSites()
+    watch(currentPage, () => {
+      if (viewMode.value === 'list') fetchSites()
     })
+    watch(() => [filters.country, filters.category, filters.date_inscribed, filters.visit_year, filters.search, filters.visited_only], async () => {
+      if (viewMode.value === 'list') {
+        fetchSites()
+      } else {
+        await fetchAllSitesForMap()  // 获取地图数据
+        if (map) addSiteMarkers()     // 刷新标记
+      }
+    })
+
+    // 初始化地图
+    const initMap = () => {
+      if (!mapContainer.value) return
+
+      // 销毁已存在的地图
+      if (map) {
+        map.remove()
+      }
+
+      // 创建地图
+      map = L.map(mapContainer.value).setView([20, 0], 2)
+
+      // 添加 OpenStreetMap 图层
+      L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+        attribution: '&copy; OpenStreetMap contributors'
+      }).addTo(map)
+
+      // 添加遗产标记
+      addSiteMarkers()
+    }
+
+    // 添加遗产标记到地图
+    const addSiteMarkers = () => {
+      if (!map) return
+
+      // 清除现有标记
+      map.eachLayer((layer) => {
+        if (layer instanceof L.Marker) {
+          map.removeLayer(layer)
+        }
+      })
+
+      // 为每个遗产添加标记（使用 mapSites 获取完整数据）
+      mapSites.value.forEach(site => {
+        if (site.longitude && site.latitude) {
+          const color = site.visit_date ? 'green' : 'blue'
+          const marker = L.marker([site.latitude, site.longitude])
+            .addTo(map)
+            .bindPopup(`
+              <div style="min-width: 200px;">
+                <h4 style="margin: 0 0 8px; font-weight: bold;">${site.name_zh || site.name_en}</h4>
+                <p style="margin: 0 0 4px; font-size: 12px;">${site.country_zh || site.country_en}</p>
+                <p style="margin: 0; font-size: 12px;">${site.category === 'C' ? '文化遗产' : site.category === 'N' ? '自然遗产' : '混合遗产'} | ${site.date_inscribed}</p>
+                ${site.visit_date ? `<p style="margin: 8px 0 0; color: green; font-size: 12px;">✓ 已到访: ${site.visit_date}</p>` : ''}
+              </div>
+            `)
+        }
+      })
+    }
+
+    // 切换到地图视图
+    const switchToMap = async () => {
+      viewMode.value = 'map'
+      // 先获取所有数据用于地图
+      await fetchAllSitesForMap()
+      nextTick(() => {
+        initMap()
+      })
+    }
+
+    // 切换到列表视图
+    const switchToList = () => {
+      viewMode.value = 'list'
+    }
 
     onMounted(() => {
       fetchSites()
@@ -440,15 +540,25 @@ export default {
     })
 
     return {
-      sites, countries, categories, years, visitYears, stats, loading, currentPage, pagination, byCategory,
+      sites, mapSites, countries, categories, years, visitYears, stats, loading, currentPage, pagination, byCategory,
       filters, showDatePicker, showUnvisitConfirm, selectedSite, selectedDate,
-      fetchSites, fetchCountries, fetchCategories, fetchYears, fetchVisitYears, fetchStats,
+      viewMode, mapContainer,
+      fetchSites, fetchCountries, fetchCategories, fetchYears, fetchVisitYears, fetchStats, fetchAllSitesForMap,
       onCountryChange, onCategoryChange, onDateInscribedChange, onVisitedChange, onVisitYearChange, openDatePicker, closeDatePicker,
-      confirmVisit, closeUnvisitConfirm, confirmUnvisit, toggleVisit, resetFilters
+      confirmVisit, closeUnvisitConfirm, confirmUnvisit, toggleVisit, resetFilters,
+      switchToList, switchToMap, initMap, addSiteMarkers
     }
   }
 }
 </script>
+
+<!-- 全局样式：防止弹窗导致页面抖动 -->
+<style>
+html, body {
+  overflow-y: scroll !important;
+  margin-right: calc(100vw - 100%);  /* 始终保留滚动条宽度，防止抖动 */
+}
+</style>
 
 <style scoped>
 .app-wrapper {
@@ -493,39 +603,34 @@ export default {
 }
 
 .filter-row {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
-  gap: 15px;
-  align-items: flex-end;
-}
-
-.filter-item {
   display: flex;
-  flex-direction: column;
-  gap: 8px;
+  flex-wrap: wrap;
+  gap: 12px;
+  align-items: center;
 }
 
-.filter-item label {
-  font-size: 14px;
+.filter-row .el-select {
+  margin-right: 0;
+}
+
+.dialog-site-name {
+  font-size: 16px;
   font-weight: 500;
   color: var(--dark-text);
+  margin-bottom: 16px;
 }
 
-.checkbox-item {
-  flex-direction: row;
-  align-items: center;
+.unvisit-content {
+  text-align: center;
 }
 
-.checkbox-item label {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  cursor: pointer;
-}
-
-.checkbox-item input[type="checkbox"] {
-  width: 18px;
-  height: 18px;
+.visit-info {
+  background: #f8f9fa;
+  padding: 8px 12px;
+  border-radius: 6px;
+  color: #6c757d;
+  font-size: 14px;
+  margin-top: 12px;
 }
 
 .page-info {
@@ -535,6 +640,7 @@ export default {
   text-align: center;
   font-weight: 500;
   color: var(--dark-text);
+  margin-left: 16px;
 }
 
 .app-footer {
@@ -544,97 +650,6 @@ export default {
   margin-top: 40px;
   color: #718096;
   border-top: 1px solid var(--border-color);
-}
-
-/* 弹窗样式 */
-.modal-overlay {
-  position: fixed;
-  top: 0;
-  left: 0;
-  right: 0;
-  bottom: 0;
-  background: rgba(0, 0, 0, 0.5);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  z-index: 1000;
-}
-
-.modal {
-  background: white;
-  padding: 24px;
-  border-radius: 12px;
-  min-width: 320px;
-  box-shadow: 0 20px 40px rgba(0, 0, 0, 0.2);
-}
-
-.modal h3 {
-  margin: 0 0 8px;
-  color: var(--dark-text);
-}
-
-.modal p {
-  color: #718096;
-  margin-bottom: 16px;
-}
-
-.date-input {
-  width: 100%;
-  padding: 12px;
-  border: 1px solid var(--border-color);
-  border-radius: 8px;
-  font-size: 16px;
-  margin-bottom: 16px;
-}
-
-.modal-actions {
-  display: flex;
-  gap: 12px;
-  justify-content: flex-end;
-}
-
-.modal-warning {
-  text-align: center;
-}
-
-.modal-icon {
-  width: 60px;
-  height: 60px;
-  background: #fef3cd;
-  border-radius: 50%;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  margin: 0 auto 16px;
-}
-
-.modal-icon .icon {
-  font-size: 28px;
-  color: #856404;
-  font-weight: bold;
-}
-
-.modal-warning h3 {
-  color: #856404;
-}
-
-.visit-info {
-  background: #f8f9fa;
-  padding: 8px 12px;
-  border-radius: 6px;
-  color: #6c757d;
-  font-size: 14px;
-}
-
-.btn-danger {
-  background: #dc3545;
-  color: white;
-  border-color: #dc3545;
-}
-
-.btn-danger:hover {
-  background: #c82333;
-  border-color: #bd2130;
 }
 
 .filter-result {
@@ -657,7 +672,39 @@ export default {
   }
 
   .filter-row {
-    grid-template-columns: 1fr;
+    flex-direction: column;
+    align-items: stretch;
   }
+
+  .filter-row .el-select,
+  .filter-row .el-input {
+    width: 100% !important;
+  }
+}
+
+.view-tabs {
+  margin-bottom: 20px;
+}
+
+.map-container {
+  height: 600px;
+  border-radius: 12px;
+  overflow: hidden;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.1);
+}
+
+.map {
+  height: 100%;
+  width: 100%;
+  z-index: 1;
+}
+
+/* 确保 Leaflet 弹窗样式正确 */
+:deep(.leaflet-popup-content-wrapper) {
+  border-radius: 8px;
+}
+
+:deep(.leaflet-popup-content) {
+  margin: 12px 16px;
 }
 </style>
