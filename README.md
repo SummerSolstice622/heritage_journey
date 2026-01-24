@@ -113,7 +113,7 @@ GET /api/stats
 ## 数据库模式
 
 ```sql
-CREATE TABLE sites (
+CREATE TABLE heritage_sites (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
     unique_number INTEGER,
     name_en TEXT NOT NULL,
@@ -128,8 +128,16 @@ CREATE TABLE sites (
     latitude REAL,
     area_hectares REAL,
     criteria_txt TEXT,
-    visited BOOLEAN DEFAULT 0,
+    danger INTEGER DEFAULT 0,
+    secondary_dates TEXT,
+    date_end INTEGER,
+    danger_list TEXT,
     created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+);
+
+CREATE TABLE heritage_visits (
+    unique_number INTEGER PRIMARY KEY,
+    visit_date TEXT
 );
 ```
 

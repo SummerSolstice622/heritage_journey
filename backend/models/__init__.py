@@ -11,6 +11,7 @@ from backend.models.schemas import (
     VisitResponse,
     StatsResponse,
     HealthResponse,
+    VisitedSitesResponse,
 )
 
 __all__ = [
@@ -23,4 +24,5 @@ __all__ = [
     "VisitResponse",
     "StatsResponse",
     "HealthResponse",
+    "VisitedSitesResponse",
 ]
