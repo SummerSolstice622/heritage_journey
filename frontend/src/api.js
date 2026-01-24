@@ -1,66 +1,67 @@
 import axios from 'axios'
 
-const API_BASE = '/api'
-
 const api = axios.create({
-  baseURL: API_BASE,
-  timeout: 10000
+  baseURL: '',
+  timeout: 60000  // 60秒超时，用于导入大文件
 })
 
 export const heritageAPI = {
   // 获取遗产列表
   getSites(params = {}) {
-    return api.get('/sites', { params })
+    return api.get('/heritage/sites', { params })
   },
 
   // 获取所有遗产（无分页，用于地图显示）
   getAllSites(params = {}) {
-    return api.get('/sites/all', { params })
+    return api.get('/heritage/sites/all', { params })
   },
 
   // 获取所有国家（支持按已访问筛选）
   getCountries(params = {}) {
-    return api.get('/countries', { params })
+    return api.get('/heritage/countries', { params })
   },
 
   // 获取所有类别（支持按国家筛选）
   getCategories(params = {}) {
-    return api.get('/categories', { params })
+    return api.get('/heritage/categories', { params })
   },
 
   // 获取所有年份（支持按国家筛选）
   getYears(params = {}) {
-    return api.get('/years', { params })
+    return api.get('/heritage/years', { params })
   },
 
   // 获取所有到访年份（支持按国家、类别、列入年份筛选）
   getVisitYears(params = {}) {
-    return api.get('/visit-years', { params })
+    return api.get('/heritage/visit-years', { params })
   },
 
   // 添加/更新访问记录
   addVisit(uniqueNumber, visitDate = null) {
-    return api.post(`/sites/${uniqueNumber}/visit`, { visit_date: visitDate })
+    return api.post(`/heritage/sites/${uniqueNumber}/visit`, { visit_date: visitDate })
   },
 
   // 取消访问记录
   removeVisit(uniqueNumber) {
-    return api.delete(`/sites/${uniqueNumber}/visit`)
-  },
-
-  // 获取已到访列表
-  getVisitedSites(params = {}) {
-    return api.get('/visited', { params })
+    return api.delete(`/heritage/sites/${uniqueNumber}/visit`)
   },
 
   // 获取统计信息
   getStats() {
-    return api.get('/stats')
+    return api.get('/heritage/stats')
+  },
+
+  // 导出遗产列表到 xlsx
+  exportSites(params = {}) {
+    return api.get('/heritage/export', {
+      params,
+      responseType: 'blob'
+    })
   },
 
   // 健康检查
   health() {
-    return api.get('/health')
+    return api.get('/api/health')
   }
 }
 
@@ -70,7 +71,7 @@ export const importAPI = {
   analyze(file) {
     const formData = new FormData()
     formData.append('file', file)
-    return api.post('/admin/import/analyze', formData, {
+    return api.post('/heritage/admin/import/analyze', formData, {
       headers: { 'Content-Type': 'multipart/form-data' }
     })
   },
@@ -80,7 +81,7 @@ export const importAPI = {
     const formData = new FormData()
     formData.append('file', file)
     formData.append('changes', JSON.stringify(changes))
-    return api.post('/admin/import/confirm', formData, {
+    return api.post('/heritage/admin/import/confirm', formData, {
       headers: { 'Content-Type': 'multipart/form-data' }
     })
   }

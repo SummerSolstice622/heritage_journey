@@ -1,8 +1,8 @@
 """
-缓存层 - HeritageCache
-职责：世界遗产数据内存缓存管理，仅处理缓存操作
+缓存层 - HeritageCache, VisitCache
+职责：世界遗产数据和访问记录的内存缓存管理
 """
-from typing import List, Optional
+from typing import Dict, List, Optional
 
 from .models import WorldHeritage
 
@@ -117,3 +117,74 @@ class HeritageCache:
             True表示存在
         """
         return self.get_by_id(heritage_id) is not None
+
+
+class VisitCache:
+    """
+    访问记录缓存类
+
+    职责：
+    - 缓存访问日期映射 {unique_number: visit_date}
+    - 提供按ID查询和批量更新方法
+    """
+
+    def __init__(self):
+        self._cache: Dict[int, Optional[str]] = {}  # {unique_number: visit_date}
+
+    def refresh(self, data: Dict[int, Optional[str]]) -> None:
+        """
+        全量刷新缓存
+
+        Args:
+            data: {unique_number: visit_date, ...}
+        """
+        self._cache = data.copy()
+
+    def get_all(self) -> Dict[int, Optional[str]]:
+        """获取全量缓存"""
+        return self._cache.copy()
+
+    def get(self, unique_number: int) -> Optional[str]:
+        """
+        获取访问日期
+
+        Args:
+            unique_number: 遗产ID
+
+        Returns:
+            访问日期，未访问返回None
+        """
+        return self._cache.get(unique_number)
+
+    def set(self, unique_number: int, visit_date: str) -> None:
+        """
+        设置访问日期
+
+        Args:
+            unique_number: 遗产ID
+            visit_date: 访问日期
+        """
+        self._cache[unique_number] = visit_date
+
+    def delete(self, unique_number: int) -> bool:
+        """
+        删除访问日期
+
+        Args:
+            unique_number: 遗产ID
+
+        Returns:
+            True表示存在并删除，False表示不存在
+        """
+        if unique_number in self._cache:
+            del self._cache[unique_number]
+            return True
+        return False
+
+    def clear(self) -> None:
+        """清空缓存"""
+        self._cache = {}
+
+    def count(self) -> int:
+        """获取缓存数量"""
+        return len(self._cache)

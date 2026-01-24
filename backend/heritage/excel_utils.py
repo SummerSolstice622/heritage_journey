@@ -4,9 +4,9 @@
 """
 from typing import Any, Dict, List, Optional, Tuple
 
-import openpyxl
+import openpyxl  # type: ignore
 
-from ..models import WorldHeritage
+from ..heritage.models import WorldHeritage
 
 # Excel 必须包含的列
 REQUIRED_COLUMNS = [
@@ -204,3 +204,108 @@ def compare_heritage(old: WorldHeritage, new: WorldHeritage) -> Dict[str, Any]:
         'old_values': {k: old_dict.get(k) for k in changes},
         'new_values': changes
     }
+
+
+def export_heritage_to_xlsx(heritages: List[WorldHeritage], visit_dates: Dict[int, str], output_path: str):
+    """
+    导出遗产列表到Excel文件
+
+    Args:
+        heritages: 遗产列表
+        visit_dates: 访问日期字典 {unique_number: visit_date}
+        output_path: 输出文件路径
+    """
+    from openpyxl.styles import Font, Alignment, PatternFill, Border, Side  # type: ignore
+    from openpyxl.utils import get_column_letter  # type: ignore
+
+    wb = openpyxl.Workbook()  # type: ignore
+    ws = wb.active  # type: ignore
+    ws.title = "World Heritage Sites"
+
+    # 按列入年份从早到晚排序
+    sorted_heritages = sorted(heritages, key=lambda h: h.date_inscribed or 0)
+
+    # 定义表头
+    headers = ['国家', '名称', '列入年份', '到访日期', '遗产类型', '是否濒危']
+
+    # 定义样式
+    header_font = Font(bold=True, color='FFFFFF', size=11)  # type: ignore
+    header_fill = PatternFill(start_color='4F81BD', end_color='4F81BD', fill_type='solid')  # type: ignore
+    header_alignment = Alignment(horizontal='center', vertical='center', wrap_text=True)  # type: ignore
+
+    cell_alignment = Alignment(horizontal='left', vertical='center', wrap_text=True)  # type: ignore
+    date_alignment = Alignment(horizontal='center', vertical='center')  # type: ignore
+
+    thin_border = Border(  # type: ignore
+        left=Side(style='thin', color='CCCCCC'),  # type: ignore
+        right=Side(style='thin', color='CCCCCC'),  # type: ignore
+        top=Side(style='thin', color='CCCCCC'),  # type: ignore
+        bottom=Side(style='thin', color='CCCCCC')  # type: ignore
+    )
+
+    # 写入表头
+    for col_idx, header in enumerate(headers, 1):
+        cell = ws.cell(row=1, column=col_idx, value=header)  # type: ignore
+        cell.font = header_font
+        cell.fill = header_fill
+        cell.alignment = header_alignment
+        cell.border = thin_border
+
+    # 写入数据
+    category_map = {'C': '文化遗产', 'N': '自然遗产', 'C/N': '混合遗产'}
+    for row_idx, heritage in enumerate(sorted_heritages, 2):
+        # 国家
+        cell = ws.cell(row=row_idx, column=1, value=heritage.country_zh or heritage.country_en)  # type: ignore
+        cell.alignment = cell_alignment
+        cell.border = thin_border
+
+        # 名称
+        cell = ws.cell(row=row_idx, column=2, value=heritage.name_zh or heritage.name_en)  # type: ignore
+        cell.alignment = cell_alignment
+        cell.border = thin_border
+
+        # 列入年份
+        cell = ws.cell(row=row_idx, column=3, value=heritage.date_inscribed)  # type: ignore
+        cell.alignment = date_alignment
+        cell.border = thin_border
+
+        # 到访日期
+        visit_date = visit_dates.get(heritage.unique_number)
+        cell = ws.cell(row=row_idx, column=4, value=visit_date)  # type: ignore
+        cell.alignment = date_alignment
+        cell.border = thin_border
+
+        # 遗产类型
+        cell = ws.cell(row=row_idx, column=5, value=category_map.get(heritage.category, heritage.category))  # type: ignore
+        cell.alignment = date_alignment
+        cell.border = thin_border
+
+        # 是否濒危
+        cell = ws.cell(row=row_idx, column=6, value='是' if heritage.danger else '否')  # type: ignore
+        cell.alignment = date_alignment
+        cell.border = thin_border
+
+    # 自动调整列宽
+    for col_idx in range(1, len(headers) + 1):
+        max_length = 0
+        column_letter = get_column_letter(col_idx)
+
+        # 检查表头
+        header_cell = ws.cell(row=1, column=col_idx)  # type: ignore
+        header_length = len(str(header_cell.value or ''))
+        max_length = max(max_length, header_length)
+
+        # 检查数据列
+        for row_idx in range(2, len(sorted_heritages) + 2):
+            cell = ws.cell(row=row_idx, column=col_idx)  # type: ignore
+            cell_length = len(str(cell.value or ''))
+            max_length = max(max_length, cell_length)
+
+        # 设置列宽（留一些余量）
+        adjusted_width = min(max_length + 2, 50)
+        ws.column_dimensions[column_letter].width = adjusted_width  # type: ignore
+
+    # 设置冻结首行
+    ws.freeze_panes = 'A2'  # type: ignore
+
+    wb.save(output_path)  # type: ignore

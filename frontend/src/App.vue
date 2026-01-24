@@ -59,13 +59,16 @@
             />
           </div>
 
-          <!-- 第二行：复选框组 + 清除按钮 -->
+          <!-- 第二行：复选框组 + 导出 + 清除按钮 -->
           <div class="filter-row">
             <div class="filter-options">
               <el-checkbox v-model="filters.visited_only" @change="onVisitedChange">只显示已到访</el-checkbox>
               <el-checkbox v-model="filters.transboundary" @change="onTransboundaryChange">跨国遗产</el-checkbox>
               <el-checkbox v-model="filters.danger" @change="onDangerChange">濒危遗产</el-checkbox>
             </div>
+            <el-button type="success" @click="exportSites" size="small">
+              <el-icon><Download /></el-icon> 导出列表
+            </el-button>
             <el-button type="primary" @click="resetFilters" size="small">清除</el-button>
           </div>
         </div>
@@ -163,88 +166,99 @@
 
     <!-- 导入数据弹窗 -->
     <el-dialog v-model="showImportDialog" title="导入世界遗产数据" width="700px" destroy-on-close>
-      <!-- 步骤1：上传文件 -->
-      <div v-if="importStep === 1">
-        <el-upload
-          drag
-          accept=".xlsx"
-          :auto-upload="false"
-          :on-change="handleFileChange"
-          :limit="1"
-        >
-          <el-icon class="el-icon--upload"><UploadFilled /></el-icon>
-          <div class="el-upload__text">将文件拖到此处，或<em>点击上传</em></div>
-          <template #tip>
-            <div class="el-upload__tip">支持 .xlsx 格式，建议上传最新的 UNESCO 世界遗产列表</div>
-          </template>
-        </el-upload>
-      </div>
+      <div v-loading="analyzing || importing" :element-loading-text="analyzing ? '正在分析文件...' : '正在导入...'" style="min-height: 300px;">
+        <!-- 步骤1：上传文件 -->
+        <div v-if="importStep === 1">
+          <el-alert type="info" :closable="false" show-icon style="margin-bottom: 16px;">
+            <template #title>
+              Excel 下载：
+              <el-link href="https://whc.unesco.org/en/list/xlsx/" target="_blank" type="primary">
+                https://whc.unesco.org/en/list/xlsx/
+              </el-link>
+            </template>
+          </el-alert>
+          <el-upload
+            drag
+            accept=".xlsx"
+            :auto-upload="false"
+            :on-change="handleFileChange"
+            :limit="1"
+            :disabled="analyzing"
+          >
+            <el-icon class="el-icon--upload"><UploadFilled /></el-icon>
+            <div class="el-upload__text">将文件拖到此处，或<em>点击上传</em></div>
+            <template #tip>
+              <div class="el-upload__tip">支持 .xlsx 格式，建议上传最新的 UNESCO 世界遗产列表</div>
+            </template>
+          </el-upload>
+        </div>
 
-      <!-- 步骤2：显示差异摘要 -->
-      <div v-else-if="importStep === 2">
-        <el-alert type="info" :closable="false" show-icon style="margin-bottom: 16px;">
-          分析完成，请确认以下变更：
-        </el-alert>
+        <!-- 步骤2：显示差异摘要 -->
+        <div v-else-if="importStep === 2">
+          <el-alert type="info" :closable="false" show-icon style="margin-bottom: 16px;">
+            分析完成，请确认以下变更：
+          </el-alert>
 
-        <!-- 统计摘要 -->
-        <el-row :gutter="16" style="margin-bottom: 20px;">
-          <el-col :span="8">
-            <el-statistic title="将新增" :value="importSummary.to_add" />
-          </el-col>
-          <el-col :span="8">
-            <el-statistic title="将更新" :value="importSummary.to_update" />
-          </el-col>
-          <el-col :span="8">
-            <el-statistic title="将删除" :value="importSummary.to_delete" />
-          </el-col>
-        </el-row>
+          <!-- 统计摘要 -->
+          <el-row :gutter="16" style="margin-bottom: 20px;">
+            <el-col :span="8">
+              <el-statistic title="将新增" :value="importSummary.to_add" />
+            </el-col>
+            <el-col :span="8">
+              <el-statistic title="将更新" :value="importSummary.to_update" />
+            </el-col>
+            <el-col :span="8">
+              <el-statistic title="将删除" :value="importSummary.to_delete" />
+            </el-col>
+          </el-row>
 
-        <!-- 详细变更列表 -->
-        <el-collapse v-model="activeCollapse">
-          <el-collapse-item title="新增遗产（点击展开）" name="add" v-if="importAdditions.length">
-            <el-table :data="importAdditions" max-height="200" size="small">
-              <el-table-column prop="unique_number" label="编号" width="80" />
-              <el-table-column prop="name_zh" label="中文名" />
-              <el-table-column prop="name_en" label="英文名" />
-            </el-table>
-          </el-collapse-item>
+          <!-- 详细变更列表 -->
+          <el-collapse v-model="activeCollapse">
+            <el-collapse-item title="新增遗产（点击展开）" name="add" v-if="importAdditions.length">
+              <el-table :data="importAdditions" max-height="200" size="small">
+                <el-table-column prop="unique_number" label="编号" width="80" />
+                <el-table-column prop="name_zh" label="中文名" />
+                <el-table-column prop="name_en" label="英文名" />
+              </el-table>
+            </el-collapse-item>
 
-          <el-collapse-item title="将更新的遗产（点击展开）" name="update" v-if="importUpdates.length">
-            <el-table :data="importUpdates" max-height="200" size="small">
-              <el-table-column prop="unique_number" label="编号" width="80" />
-              <el-table-column prop="name_zh" label="名称" />
-              <el-table-column prop="changed_fields" label="变更字段">
-                <template #default="{ row }">
-                  <el-tag v-for="field in row.changed_fields" :key="field" size="small" type="info">
-                    {{ field }}
-                  </el-tag>
-                </template>
-              </el-table-column>
-            </el-table>
-          </el-collapse-item>
+            <el-collapse-item title="将更新的遗产（点击展开）" name="update" v-if="importUpdates.length">
+              <el-table :data="importUpdates" max-height="200" size="small">
+                <el-table-column prop="unique_number" label="编号" width="80" />
+                <el-table-column prop="name_zh" label="名称" />
+                <el-table-column prop="changed_fields" label="变更字段">
+                  <template #default="{ row }">
+                    <el-tag v-for="field in row.changed_fields" :key="field" size="small" type="info">
+                      {{ field }}
+                    </el-tag>
+                  </template>
+                </el-table-column>
+              </el-table>
+            </el-collapse-item>
 
-          <el-collapse-item title="将删除的遗产（点击展开）" name="delete" v-if="importDeletions.length">
-            <el-table :data="importDeletions" max-height="200" size="small">
-              <el-table-column prop="unique_number" label="编号" width="80" />
-              <el-table-column prop="name_zh" label="中文名" />
-              <el-table-column prop="name_en" label="英文名" />
-            </el-table>
-          </el-collapse-item>
-        </el-collapse>
-      </div>
+            <el-collapse-item title="将删除的遗产（点击展开）" name="delete" v-if="importDeletions.length">
+              <el-table :data="importDeletions" max-height="200" size="small">
+                <el-table-column prop="unique_number" label="编号" width="80" />
+                <el-table-column prop="name_zh" label="中文名" />
+                <el-table-column prop="name_en" label="英文名" />
+              </el-table>
+            </el-collapse-item>
+          </el-collapse>
+        </div>
 
-      <!-- 步骤3：导入结果 -->
-      <div v-else-if="importStep === 3">
-        <el-result :icon="importResult.success ? 'success' : 'error'" :title="importResult.success ? '导入成功' : '导入失败'" :sub-title="importResult.message">
-          <template #extra>
-            <el-button type="primary" @click="closeImportDialog">完成</el-button>
-          </template>
-        </el-result>
+        <!-- 步骤3：导入结果 -->
+        <div v-else-if="importStep === 3">
+          <el-result :icon="importResult.success ? 'success' : 'error'" :title="importResult.success ? '导入成功' : '导入失败'" :sub-title="importResult.message">
+            <template #extra>
+              <el-button type="primary" @click="closeImportDialog">完成</el-button>
+            </template>
+          </el-result>
+        </div>
       </div>
 
       <template #footer>
-        <el-button @click="cancelImport" v-if="importStep === 2">取消</el-button>
-        <el-button type="primary" @click="confirmImport" :loading="importing" v-if="importStep === 2">
+        <el-button @click="cancelImport" v-if="importStep === 2" :disabled="importing">取消</el-button>
+        <el-button type="primary" @click="confirmImport" v-if="importStep === 2">
           确认导入 ({{ importSummary.to_add + importSummary.to_update + importSummary.to_delete }} 项变更)
         </el-button>
       </template>
@@ -263,7 +277,7 @@ import L from 'leaflet'
 import 'leaflet/dist/leaflet.css'
 import { heritageAPI, importAPI } from './api'
 import SiteCard from './components/SiteCard.vue'
-import { UploadFilled } from '@element-plus/icons-vue'
+import { Download, UploadFilled } from '@element-plus/icons-vue'
 
 export default {
   name: 'App',
@@ -299,6 +313,7 @@ export default {
     const importUpdates = ref([])
     const importDeletions = ref([])
     const importing = ref(false)
+    const analyzing = ref(false)
     const importResult = ref({ success: false, message: '' })
     const activeCollapse = ref(['add', 'update', 'delete'])
 
@@ -343,10 +358,12 @@ export default {
     const fetchCountries = async () => {
       try {
         const params = {}
+        if (filters.category) params.category = filters.category
+        if (filters.date_inscribed) params.date_inscribed = filters.date_inscribed
+        if (filters.search) params.search = filters.search
         if (filters.visited_only) params.visited = 'true'
         if (filters.visit_year) params.visit_year = filters.visit_year
         if (filters.transboundary) params.transboundary = 'true'
-        if (filters.date_inscribed) params.date_inscribed = filters.date_inscribed
         if (filters.danger) params.danger = 'true'
         const response = await heritageAPI.getCountries(params)
         countries.value = response.data.data
@@ -360,14 +377,13 @@ export default {
       try {
         const params = {}
         if (filters.country) params.country = filters.country
+        if (filters.date_inscribed) params.date_inscribed = filters.date_inscribed
+        if (filters.search) params.search = filters.search
         if (filters.visited_only) params.visited = 'true'
         if (filters.visit_year) params.visit_year = filters.visit_year
-        if (filters.date_inscribed) params.date_inscribed = filters.date_inscribed
         if (filters.transboundary) params.transboundary = 'true'
         if (filters.danger) params.danger = 'true'
-        console.log('[fetchCategories] params:', params)
         const response = await heritageAPI.getCategories(params)
-        console.log('[fetchCategories] response:', response.data.data)
         categories.value = response.data.data
       } catch (error) {
         console.error('获取类别列表失败:', error)
@@ -380,6 +396,8 @@ export default {
         const params = {}
         if (filters.country) params.country = filters.country
         if (filters.category) params.category = filters.category
+        if (filters.date_inscribed) params.date_inscribed = filters.date_inscribed
+        if (filters.search) params.search = filters.search
         if (filters.visited_only) params.visited = 'true'
         if (filters.visit_year) params.visit_year = filters.visit_year
         if (filters.transboundary) params.transboundary = 'true'
@@ -398,6 +416,7 @@ export default {
         if (filters.country) params.country = filters.country
         if (filters.category) params.category = filters.category
         if (filters.date_inscribed) params.date_inscribed = filters.date_inscribed
+        if (filters.search) params.search = filters.search
         if (filters.transboundary) params.transboundary = 'true'
         if (filters.danger) params.danger = 'true'
         const response = await heritageAPI.getVisitYears(params)
@@ -602,6 +621,33 @@ export default {
       fetchSites()
     }
 
+    // 导出遗产列表
+    const exportSites = async () => {
+      try {
+        const params = {
+          country: filters.country || undefined,
+          category: filters.category || undefined,
+          date_inscribed: filters.date_inscribed || undefined,
+          search: filters.search || undefined,
+          visited: filters.visited_only ? 'true' : undefined,
+          visit_year: filters.visit_year || undefined,
+          transboundary: filters.transboundary ? 'true' : undefined,
+          danger: filters.danger ? 'true' : undefined
+        }
+        const response = await heritageAPI.exportSites(params)
+        const blob = response.data
+        const url = window.URL.createObjectURL(blob)
+        const link = document.createElement('a')
+        link.href = url
+        link.download = 'world_heritage_sites.xlsx'
+        link.click()
+        window.URL.revokeObjectURL(url)
+      } catch (error) {
+        console.error('导出失败:', error)
+        alert('导出失败，请重试')
+      }
+    }
+
     // 导入相关函数
     const handleFileChange = (file) => {
       importFile.value = file.raw
@@ -611,6 +657,7 @@ export default {
     const analyzeFile = async () => {
       if (!importFile.value) return
 
+      analyzing.value = true
       try {
         const response = await importAPI.analyze(importFile.value)
         if (response.data.success) {
@@ -627,6 +674,8 @@ export default {
           message: error.response?.data?.error || '分析文件失败，请重试'
         }
         importStep.value = 3
+      } finally {
+        analyzing.value = false
       }
     }
 
@@ -690,6 +739,12 @@ export default {
       if (viewMode.value === 'list') fetchSites()
     })
     watch(() => [filters.country, filters.category, filters.date_inscribed, filters.visit_year, filters.search, filters.visited_only, filters.transboundary, filters.danger], async () => {
+      // 触发下拉框联动更新
+      fetchCountries()
+      fetchCategories()
+      fetchYears()
+      fetchVisitYears()
+
       if (viewMode.value === 'list') {
         fetchSites()
       } else {
@@ -778,10 +833,10 @@ export default {
       viewMode, mapContainer,
       fetchSites, fetchCountries, fetchCategories, fetchYears, fetchVisitYears, fetchStats, fetchAllSitesForMap,
       onCountryChange, onCategoryChange, onDateInscribedChange, onVisitedChange, onTransboundaryChange, onDangerChange, onVisitYearChange, openDatePicker, closeDatePicker,
-      confirmVisit, closeUnvisitConfirm, confirmUnvisit, toggleVisit, resetFilters,
+      confirmVisit, closeUnvisitConfirm, confirmUnvisit, toggleVisit, resetFilters, exportSites,
       switchToList, switchToMap, initMap, addSiteMarkers,
       // 导入相关
-      showImportDialog, importStep, importSummary, importAdditions, importUpdates, importDeletions, importing, importResult, activeCollapse,
+      showImportDialog, importStep, importSummary, importAdditions, importUpdates, importDeletions, importing, analyzing, importResult, activeCollapse,
       handleFileChange, analyzeFile, confirmImport, cancelImport, closeImportDialog
     }
   }

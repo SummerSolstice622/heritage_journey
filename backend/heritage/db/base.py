@@ -5,7 +5,7 @@
 from abc import ABC, abstractmethod
 from typing import Any, Dict, List, Optional
 
-from ..models import HeritageVisit, WorldHeritage
+from ..models import WorldHeritage
 
 
 class BaseHeritageDB(ABC):
@@ -18,29 +18,6 @@ class BaseHeritageDB(ABC):
 
         Returns:
             WorldHeritage实例列表
-        """
-        pass
-
-    @abstractmethod
-    def get_by_id(self, unique_number: int) -> Optional[WorldHeritage]:
-        """
-        按ID查询单条遗产
-
-        Args:
-            unique_number: 遗产唯一编号
-
-        Returns:
-            WorldHeritage实例，未找到返回None
-        """
-        pass
-
-    @abstractmethod
-    def insert(self, heritage: WorldHeritage) -> None:
-        """
-        单条新增遗产
-
-        Args:
-            heritage: WorldHeritage实例
         """
         pass
 
@@ -74,16 +51,6 @@ class BaseHeritageDB(ABC):
 
         Returns:
             True表示删除成功，False表示不存在
-        """
-        pass
-
-    @abstractmethod
-    def get_all_with_visits(self) -> List[WorldHeritage]:
-        """
-        查询全量遗产（含访问日期，用于Manager层获取访问状态）
-
-        Returns:
-            WorldHeritage实例列表（含visit_date）
         """
         pass
 
@@ -125,31 +92,5 @@ class BaseVisitDB(ABC):
 
         Returns:
             True表示删除成功，False表示不存在
-        """
-        pass
-
-    @abstractmethod
-    def is_visited(self, unique_number: int) -> bool:
-        """
-        判断遗产是否已访问
-
-        Args:
-            unique_number: 遗产唯一编号
-
-        Returns:
-            True表示已访问
-        """
-        pass
-
-    @abstractmethod
-    def get_visit_date(self, unique_number: int) -> Optional[str]:
-        """
-        获取访问日期
-
-        Args:
-            unique_number: 遗产唯一编号
-
-        Returns:
-            访问日期字符串，未访问返回None
         """
         pass

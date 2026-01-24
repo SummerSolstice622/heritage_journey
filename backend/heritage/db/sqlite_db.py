@@ -1,6 +1,7 @@
 """
 SQLite数据库实现
 """
+import os
 import sqlite3
 from typing import Any, Dict, List, Optional
 
@@ -8,11 +9,15 @@ from ..models import WorldHeritage
 from .base import BaseHeritageDB, BaseVisitDB
 
 
+# 从环境变量获取数据库路径，默认值确保在没有配置时也能工作
+DB_PATH = os.getenv('DB_PATH', 'life_track.db')
+
+
 class SQLiteHeritageDB(BaseHeritageDB):
     """世界遗产SQLite数据库实现"""
 
-    def __init__(self, db_path: str = '/Users/wangchao/Downloads/life_tracker/heritage.db'):
-        self.db_path = db_path
+    def __init__(self, db_path: str = ''):
+        self.db_path = db_path or DB_PATH
 
     def _get_connection(self) -> sqlite3.Connection:
         """获取数据库连接"""
@@ -48,38 +53,6 @@ class SQLiteHeritageDB(BaseHeritageDB):
             cursor = conn.cursor()
             cursor.execute('SELECT * FROM heritage_sites ORDER BY unique_number')
             return [self._row_to_heritage(row) for row in cursor.fetchall()]
-
-    def get_by_id(self, unique_number: int) -> Optional[WorldHeritage]:
-        """按ID查询单条遗产"""
-        with self._get_connection() as conn:
-            cursor = conn.cursor()
-            cursor.execute(
-                'SELECT * FROM heritage_sites WHERE unique_number = ?',
-                (unique_number,)
-            )
-            row = cursor.fetchone()
-            return self._row_to_heritage(row) if row else None
-
-    def insert(self, heritage: WorldHeritage) -> None:
-        """单条新增遗产"""
-        with self._get_connection() as conn:
-            cursor = conn.cursor()
-            cursor.execute('''
-                INSERT INTO heritage_sites (
-                    unique_number, name_en, name_zh, short_description_en,
-                    short_description_zh, country_en, country_zh, category,
-                    date_inscribed, longitude, latitude, area_hectares,
-                    criteria_txt, danger, secondary_dates, date_end, danger_list
-                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-            ''', (
-                heritage.unique_number, heritage.name_en, heritage.name_zh,
-                heritage.short_description_en, heritage.short_description_zh,
-                heritage.country_en, heritage.country_zh, heritage.category,
-                heritage.date_inscribed, heritage.longitude, heritage.latitude,
-                heritage.area_hectares, heritage.criteria_txt, heritage.danger,
-                heritage.secondary_dates, heritage.date_end, heritage.danger_list
-            ))
-            conn.commit()
 
     def bulk_insert(self, heritages: List[WorldHeritage]) -> None:
         """批量新增遗产"""
@@ -137,29 +110,12 @@ class SQLiteHeritageDB(BaseHeritageDB):
             conn.commit()
             return cursor.rowcount > 0
 
-    def get_all_with_visits(self) -> List[WorldHeritage]:
-        """查询全量遗产（含访问日期）"""
-        with self._get_connection() as conn:
-            cursor = conn.cursor()
-            cursor.execute('''
-                SELECT h.*, v.visit_date
-                FROM heritage_sites h
-                LEFT JOIN heritage_visits v ON h.unique_number = v.unique_number
-                ORDER BY h.unique_number
-            ''')
-            results = []
-            for row in cursor.fetchall():
-                heritage = self._row_to_heritage(row)
-                heritage.visit_date = row['visit_date']
-                results.append(heritage)
-            return results
-
 
 class SQLiteVisitDB(BaseVisitDB):
     """访问记录SQLite数据库实现"""
 
-    def __init__(self, db_path: str = '/Users/wangchao/Downloads/life_tracker/heritage.db'):
-        self.db_path = db_path
+    def __init__(self, db_path: str = ''):
+        self.db_path = db_path or DB_PATH
 
     def _get_connection(self) -> sqlite3.Connection:
         """获取数据库连接"""
@@ -201,23 +157,3 @@ class SQLiteVisitDB(BaseVisitDB):
             conn.commit()
             return cursor.rowcount > 0
 
-    def is_visited(self, unique_number: int) -> bool:
-        """判断遗产是否已访问"""
-        with self._get_connection() as conn:
-            cursor = conn.cursor()
-            cursor.execute(
-                'SELECT 1 FROM heritage_visits WHERE unique_number = ?',
-                (unique_number,)
-            )
-            return cursor.fetchone() is not None
-
-    def get_visit_date(self, unique_number: int) -> Optional[str]:
-        """获取访问日期"""
-        with self._get_connection() as conn:
-            cursor = conn.cursor()
-            cursor.execute(
-                'SELECT visit_date FROM heritage_visits WHERE unique_number = ?',
-                (unique_number,)
-            )
-            row = cursor.fetchone()
-            return row['visit_date'] if row else None

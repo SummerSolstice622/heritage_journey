@@ -8,8 +8,11 @@ export default defineConfig({
     proxy: {
       '/api': {
         target: 'http://127.0.0.1:5001',
-        changeOrigin: true,
-        rewrite: (path) => path
+        changeOrigin: true
+      },
+      '/heritage': {
+        target: 'http://127.0.0.1:5001',
+        changeOrigin: true
       }
     }
   }

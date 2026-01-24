@@ -38,9 +38,9 @@ class SiteResponse(BaseModel):
     category: str = Field(..., description='类别 C/N/M')
     category_name: str = Field('', description='类别名称')
     date_inscribed: int = Field(..., description='列入年份')
-    longitude: float = Field(..., description='经度')
-    latitude: float = Field(..., description='纬度')
-    area_hectares: Optional[float] = Field(0.0, description='面积（公顷）')
+    longitude: Optional[float] = Field(None, description='经度')
+    latitude: Optional[float] = Field(None, description='纬度')
+    area_hectares: Optional[float] = Field(None, description='面积（公顷）')
     criteria_txt: str = Field('', description='评选标准')
     danger: int = Field(0, description='是否濒危 0/1')
     is_transboundary: bool = Field(False, description='是否跨国')
@@ -96,13 +96,6 @@ class VisitResponse(BaseModel):
     unique_number: int
     visit_date: Optional[str]
     heritage: Optional[SiteResponse] = None
-
-
-class VisitedSitesResponse(BaseModel):
-    """已访问站点响应"""
-    success: bool = True
-    data: List[SiteResponse]
-    pagination: PaginationInfo
 
 
 # ========== 统计相关Schema ==========

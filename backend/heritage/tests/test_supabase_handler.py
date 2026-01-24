@@ -13,7 +13,7 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspa
 @pytest.fixture
 def supabase_heritage_db():
     """创建 SubBaseHeritageDB 实例（需要环境变量）"""
-    from backend.db.subabase_db import SubBaseHeritageDB
+    from backend.heritage.db.subabase_db import SubBaseHeritageDB
 
     # 检查环境变量
     if not os.getenv('SUPABASE_URL') or not os.getenv('SUPABASE_KEY'):
@@ -25,7 +25,7 @@ def supabase_heritage_db():
 @pytest.fixture
 def supabase_visit_db():
     """创建 SubBaseVisitDB 实例（需要环境变量）"""
-    from backend.db.subabase_db import SubBaseVisitDB
+    from backend.heritage.db.subabase_db import SubBaseVisitDB
 
     # 检查环境变量
     if not os.getenv('SUPABASE_URL') or not os.getenv('SUPABASE_KEY'):
@@ -43,24 +43,6 @@ class TestSubBaseHeritageDB:
         assert isinstance(sites, list)
         assert len(sites) > 0
 
-    def test_get_by_id_exists(self, supabase_heritage_db):
-        """测试获取存在的站点"""
-        sites = supabase_heritage_db.get_all()
-        if sites:
-            site = supabase_heritage_db.get_by_id(sites[0].unique_number)
-            assert site is not None
-            assert site.unique_number == sites[0].unique_number
-
-    def test_get_by_id_not_exists(self, supabase_heritage_db):
-        """测试获取不存在的站点"""
-        site = supabase_heritage_db.get_by_id(999999)
-        assert site is None
-
-    def test_get_all_with_visits(self, supabase_heritage_db):
-        """测试获取所有遗产（含访问日期）"""
-        sites = supabase_heritage_db.get_all_with_visits()
-        assert isinstance(sites, list)
-
 
 class TestSubBaseVisitDB:
     """SubBaseVisitDB 单元测试类"""
@@ -74,8 +56,10 @@ class TestSubBaseVisitDB:
         test_id = sites[0].unique_number
         result = supabase_visit_db.add_visit(test_id, '2024-01-01')
         assert result is True
-        # Verify
-        assert supabase_visit_db.is_visited(test_id) is True
+        # Verify by getting all visits
+        visits = supabase_visit_db.get_all_visits()
+        visit_ids = [v['unique_number'] for v in visits]
+        assert test_id in visit_ids
         # Cleanup
         supabase_visit_db.delete_visit(test_id)
 
@@ -106,19 +90,6 @@ class TestSubBaseVisitDB:
         """测试删除不存在的访问记录"""
         result = supabase_visit_db.delete_visit(999999)
         assert result is False
-
-    def test_is_visited(self, supabase_heritage_db, supabase_visit_db):
-        """测试判断是否已访问"""
-        sites = supabase_heritage_db.get_all()
-        if not sites:
-            pytest.skip("没有可用的测试站点")
-
-        test_id = sites[0].unique_number
-        assert supabase_visit_db.is_visited(test_id) is False
-        supabase_visit_db.add_visit(test_id, '2024-01-01')
-        assert supabase_visit_db.is_visited(test_id) is True
-        # Cleanup
-        supabase_visit_db.delete_visit(test_id)
 
     def test_get_all_visits(self, supabase_visit_db):
         """测试获取所有访问记录"""
