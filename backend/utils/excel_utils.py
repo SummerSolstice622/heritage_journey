@@ -1,0 +1,206 @@
+"""
+工具层 - Excel解析工具
+职责：封装通用工具函数，解耦业务逻辑
+"""
+from typing import Any, Dict, List, Optional, Tuple
+
+import openpyxl
+
+from ..models import WorldHeritage
+
+# Excel 必须包含的列
+REQUIRED_COLUMNS = [
+    'unique_number', 'name_en', 'short_description_en',
+    'states_name_en', 'category_short', 'date_inscribed',
+    'longitude', 'latitude', 'criteria_txt'
+]
+
+# 与数据库字段的映射
+COLUMN_MAP = {
+    'unique_number': 'unique_number',
+    'name_en': 'name_en',
+    'name_zh': 'name_zh',
+    'short_description_en': 'short_description_en',
+    'short_description_zh': 'short_description_zh',
+    'states_name_en': 'country_en',
+    'states_name_zh': 'country_zh',
+    'category_short': 'category',
+    'date_inscribed': 'date_inscribed',
+    'longitude': 'longitude',
+    'latitude': 'latitude',
+    'area_hectares': 'area_hectares',
+    'criteria_txt': 'criteria_txt',
+    'danger': 'danger',
+    'secondary_dates': 'secondary_dates',
+    'date_end': 'date_end',
+    'danger_list': 'danger_list',
+}
+
+
+class ExcelParseResult:
+    """Excel解析结果"""
+
+    def __init__(
+        self,
+        is_valid: bool,
+        missing_columns: List[str],
+        total_rows: int,
+        valid_heritages: List[WorldHeritage],
+        errors: List[str] = []
+    ):
+        self.is_valid = is_valid
+        self.missing_columns = missing_columns
+        self.total_rows = total_rows
+        self.valid_heritages = valid_heritages
+        self.errors = errors
+
+
+def parse_heritage_excel(excel_path: str) -> ExcelParseResult:
+    """
+    解析Excel文件，转换为WorldHeritage列表
+
+    Args:
+        excel_path: Excel文件路径
+
+    Returns:
+        ExcelParseResult: 包含验证结果和解析数据
+    """
+    try:
+        wb = openpyxl.load_workbook(excel_path)
+        ws = wb.active
+    except Exception as e:
+        return ExcelParseResult(
+            is_valid=False,
+            missing_columns=[],
+            total_rows=0,
+            valid_heritages=[],
+            errors=[f'无法打开文件: {str(e)}']
+        )
+
+    # 读取表头
+    headers = {}
+    for col_idx, cell in enumerate(ws[1], 1):
+        if cell.value:
+            headers[str(cell.value)] = col_idx
+
+    # 验证必需列
+    missing = [col for col in REQUIRED_COLUMNS if col not in headers]
+    if missing:
+        return ExcelParseResult(
+            is_valid=False,
+            missing_columns=missing,
+            total_rows=0,
+            valid_heritages=[],
+            errors=[f'缺少必需列: {", ".join(missing)}']
+        )
+
+    # 解析数据
+    valid_heritages = []
+    errors = []
+    total_rows = 0
+
+    for row_idx, row in enumerate(ws.iter_rows(values_only=True), 1):
+        if row_idx == 1:
+            continue  # 跳过表头行
+
+        unique_number = row[headers['unique_number'] - 1]
+        if not unique_number:
+            continue  # 跳过空行
+
+        total_rows += 1
+
+        try:
+            heritage = _row_to_heritage(row, headers)
+            valid_heritages.append(heritage)
+        except Exception as e:
+            errors.append(f'行 {row_idx}: {str(e)}')
+
+    wb.close()
+
+    return ExcelParseResult(
+        is_valid=True,
+        missing_columns=[],
+        total_rows=total_rows,
+        valid_heritages=valid_heritages,
+        errors=errors
+    )
+
+
+def _row_to_heritage(row: Tuple, headers: Dict[str, int]) -> WorldHeritage:
+    """将Excel行转换为WorldHeritage实例"""
+    site_data = {}
+    for excel_col, db_field in COLUMN_MAP.items():
+        if excel_col in headers:
+            value = row[headers[excel_col] - 1]
+            # 类型转换
+            if db_field == 'danger':
+                value = int(value) if value else 0
+            elif db_field == 'date_end':
+                value = int(value) if value else None
+            elif db_field in ('date_inscribed', 'longitude', 'latitude', 'area_hectares'):
+                value = float(value) if value else (0 if db_field not in ('date_inscribed',) else 0)
+            site_data[db_field] = value
+
+    return WorldHeritage.from_dict(site_data)
+
+
+def validate_heritage_data(data: Dict[str, Any]) -> Tuple[bool, List[str]]:
+    """
+    校验遗产数据合法性
+
+    Args:
+        data: 遗产数据字典
+
+    Returns:
+        (是否合法, 错误列表)
+    """
+    errors = []
+
+    # 必需字段
+    if not data.get('unique_number'):
+        errors.append('缺少unique_number')
+
+    if not data.get('name_en'):
+        errors.append('缺少name_en')
+
+    if not data.get('category'):
+        errors.append('缺少category')
+
+    # 数值范围校验
+    if data.get('date_inscribed') and data['date_inscribed'] < 1978:
+        errors.append('date_inscribed不能小于1978年')
+
+    if data.get('danger') and data['danger'] not in (0, 1):
+        errors.append('danger必须是0或1')
+
+    return len(errors) == 0, errors
+
+
+def compare_heritage(old: WorldHeritage, new: WorldHeritage) -> Dict[str, Any]:
+    """
+    比较两条遗产记录，返回差异
+
+    Args:
+        old: 旧记录
+        new: 新记录
+
+    Returns:
+        {'changed_fields': [...], 'old_values': {...}, 'new_values': {...}}
+    """
+    changes = {}
+    old_dict = old.to_dict()
+    new_dict = new.to_dict()
+
+    for key in new_dict:
+        if key in ('id', 'created_at'):  # 忽略字段
+            continue
+        old_val = old_dict.get(key)
+        new_val = new_dict.get(key)
+        if old_val != new_val:
+            changes[key] = new_val
+
+    return {
+        'changed_fields': list(changes.keys()),
+        'old_values': {k: old_dict.get(k) for k in changes},
+        'new_values': changes
+    }

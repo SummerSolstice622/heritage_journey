@@ -7,8 +7,8 @@
           <h1>世界遗产浏览器</h1>
           <div class="header-stats">
             <span v-if="stats">
-              {{ stats.total_sites }} 处遗产 |
-              {{ stats.visited_sites }} 处已到访 |
+              {{ stats.total_heritage_sites }} 处遗产 |
+              {{ stats.visited_heritage_sites }} 处已到访 |
               {{ stats.total_countries }} 个国家
             </span>
           </div>
@@ -82,10 +82,10 @@
           </div>
           <div class="view-tabs">
             <el-radio-group v-model="viewMode" size="small">
-              <el-radio-button label="list" @click="switchToList">
+              <el-radio-button value="list" @click="switchToList">
                 <el-icon><List /></el-icon> 列表
               </el-radio-button>
-              <el-radio-button label="map" @click="switchToMap">
+              <el-radio-button value="map" @click="switchToMap">
                 <el-icon><Location /></el-icon> 地图
               </el-radio-button>
             </el-radio-group>
