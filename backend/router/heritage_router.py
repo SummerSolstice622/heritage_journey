@@ -14,7 +14,7 @@ from ..heritage.models import WorldHeritage
 from ..heritage.schemas import (AllSitesResponse, CategoriesResponse, CountriesResponse,
                                 SiteResponse, SitesResponse, StatsResponse, VisitCreate,
                                 YearsResponse)
-from ..heritage.excel_utils import export_heritage_to_xlsx, parse_heritage_excel
+from ..heritage.excel_utils import compare_heritage, export_heritage_to_xlsx, parse_heritage_excel
 
 router = APIRouter(prefix="/heritage", tags=["遗产管理"])
 
@@ -276,15 +276,29 @@ async def analyze_import(file: UploadFile = File(...)):
                 },
             )
 
-        # 与缓存数据对比
+        # 与缓存数据对比，精确判断新增、更新、删除
         current_sites = {
             s.unique_number: s for s in container.heritage_manager.get_all()
         }
         excel_sites = {h.unique_number: h for h in result.valid_heritages}
 
-        to_add = [h for num, h in excel_sites.items() if num not in current_sites]
-        to_update = [h for num, h in excel_sites.items() if num in current_sites]
-        to_delete = [s for num, s in current_sites.items() if num not in excel_sites]
+        to_add = []
+        to_update = []
+        to_delete = []
+
+        # 判断新增和更新（需要比较字段是否有实际变化）
+        for num, h in excel_sites.items():
+            if num not in current_sites:
+                to_add.append(h)
+            else:
+                # 只有当字段有实际变化时才视为更新
+                if compare_heritage(current_sites[num], h)['changed_fields']:
+                    to_update.append(h)
+
+        # 判断删除（数据库中有但Excel中没有的）
+        for num, s in current_sites.items():
+            if num not in excel_sites:
+                to_delete.append(s)
 
         return {
             "success": True,

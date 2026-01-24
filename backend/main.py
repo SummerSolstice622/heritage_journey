@@ -1,7 +1,7 @@
 """
 FastAPI 后端 API - 世界遗产列表展示
 """
-
+import asyncio
 from contextlib import asynccontextmanager
 
 from fastapi import FastAPI
@@ -13,17 +13,18 @@ from .heritage.schemas import HealthResponse
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
-    """应用生命周期管理"""
-    # 启动时初始化
+    """应用生命周期管理，启动时初始化"""
     container.initialize()
     yield
-    # 关闭时清理（如需要）
 
 
 app = FastAPI(
     title="World Heritage API",
     description="世界遗产浏览器后端 API",
     version="1.0.0",
+    docs_url="/docs",
+    redoc_url="/redoc",
+    openapi_url="/openapi.json",
     lifespan=lifespan,
 )
 
