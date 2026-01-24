@@ -31,7 +31,7 @@
     <p class="site-title">{{ site.name_en }}</p>
 
     <!-- 可滚动内容区 -->
-    <div class="site-content">
+    <div class="site-content" :class="{ expanded: isExpanded }">
       <div class="site-description" v-html="isExpanded ? fullDescription : displayDescription"></div>
 
       <!-- 展开时显示的底部信息 -->
@@ -219,26 +219,33 @@ export default {
 /* 可滚动内容区 */
 .site-content {
   flex: 1;
-  overflow-y: auto;
-  overflow-x: hidden;
-  margin-bottom: 12px;
+  overflow: hidden;
+  display: -webkit-box;
+  -webkit-line-clamp: 3;
+  -webkit-box-orient: vertical;
 }
 
-/* 自定义滚动条样式 */
-.site-content::-webkit-scrollbar {
+.site-content.expanded {
+  display: block;
+  overflow-y: auto;
+  max-height: 200px;
+}
+
+/* 自定义滚动条样式 - 仅展开状态 */
+.site-content.expanded::-webkit-scrollbar {
   width: 4px;
 }
 
-.site-content::-webkit-scrollbar-track {
+.site-content.expanded::-webkit-scrollbar-track {
   background: transparent;
 }
 
-.site-content::-webkit-scrollbar-thumb {
+.site-content.expanded::-webkit-scrollbar-thumb {
   background: #c1c1c1;
   border-radius: 2px;
 }
 
-.site-content::-webkit-scrollbar-thumb:hover {
+.site-content.expanded::-webkit-scrollbar-thumb:hover {
   background: #a8a8a8;
 }
 

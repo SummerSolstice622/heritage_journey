@@ -1,12 +1,15 @@
 """
 FastAPI 后端 API - 世界遗产列表展示
 """
-from fastapi import FastAPI, HTTPException, Query
+from fastapi import FastAPI, HTTPException, Query, UploadFile, File
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 from typing import Optional, List, Dict, Any
+import tempfile
+import os
 
 from backend.db_handler import DBHandler
+from backend.import_handler import ImportHandler
 from backend.models import (
     VisitCreate,
     SiteResponse,
@@ -17,6 +20,7 @@ from backend.models import (
     VisitResponse,
     StatsResponse,
     HealthResponse,
+    VisitedSitesResponse,
 )
 
 app = FastAPI(
@@ -49,16 +53,20 @@ def get_sites(
     page: int = Query(1, ge=1, description='页码'),
     limit: int = Query(20, ge=1, le=100, description='每页数量'),
     visited: bool = Query(False, description='是否只显示已访问'),
-    visit_year: str = Query('', description='到访年份')
+    visit_year: str = Query('', description='到访年份'),
+    transboundary: bool = Query(None, description='是否只显示跨国遗产'),
+    danger: bool = Query(None, description='是否只显示濒危遗产')
 ):
     """获取遗产列表"""
-    sites, total, by_category = db.get_sites(
+    sites, total, by_category = db.get_heritage_sites(
         country=country,
         category=category,
         date_inscribed=date_inscribed,
         search=search,
         visited_only=visited,
         visit_year=visit_year,
+        transboundary=transboundary,
+        danger=danger,
         page=page,
         limit=limit
     )
@@ -83,16 +91,20 @@ def get_all_sites(
     date_inscribed: str = Query('', description='列入年份'),
     search: str = Query('', description='搜索关键词'),
     visited: bool = Query(False, description='是否只显示已访问'),
-    visit_year: str = Query('', description='到访年份')
+    visit_year: str = Query('', description='到访年份'),
+    transboundary: bool = Query(None, description='是否只显示跨国遗产'),
+    danger: bool = Query(None, description='是否只显示濒危遗产')
 ):
     """获取所有遗产（无分页，用于地图显示）"""
-    sites, total, by_category = db.get_sites(
+    sites, total, by_category = db.get_heritage_sites(
         country=country,
         category=category,
         date_inscribed=date_inscribed,
         search=search,
         visited_only=visited,
         visit_year=visit_year,
+        transboundary=transboundary,
+        danger=danger,
         page=1,
         limit=1000  # 获取全部数据用于地图
     )
@@ -107,13 +119,17 @@ def get_all_sites(
 def get_countries(
     visited: bool = Query(False, description='是否只显示已访问的国家'),
     visit_year: str = Query('', description='到访年份'),
-    date_inscribed: str = Query('', description='列入年份')
+    date_inscribed: str = Query('', description='列入年份'),
+    transboundary: bool = Query(None, description='是否只显示跨国遗产'),
+    danger: bool = Query(None, description='是否只显示濒危遗产')
 ):
     """获取所有国家列表"""
     countries = db.get_all_countries(
         visited_only=visited,
         visit_year=visit_year,
-        date_inscribed=date_inscribed
+        date_inscribed=date_inscribed,
+        transboundary=transboundary,
+        danger=danger
     )
     return {'success': True, 'data': countries}
 
@@ -123,14 +139,18 @@ def get_categories(
     country: str = Query('', description='国家名称'),
     visited: bool = Query(False, description='是否只显示已访问的类别'),
     visit_year: str = Query('', description='到访年份'),
-    date_inscribed: str = Query('', description='列入年份')
+    date_inscribed: str = Query('', description='列入年份'),
+    transboundary: bool = Query(None, description='是否只显示跨国遗产'),
+    danger: bool = Query(None, description='是否只显示濒危遗产')
 ):
     """获取所有遗产类别"""
     categories = db.get_categories(
         country=country,
         visited_only=visited,
         visit_year=visit_year,
-        date_inscribed=date_inscribed
+        date_inscribed=date_inscribed,
+        transboundary=transboundary,
+        danger=danger
     )
     return {'success': True, 'data': categories}
 
@@ -140,14 +160,18 @@ def get_years(
     country: str = Query('', description='国家名称'),
     category: str = Query('', description='遗产类别'),
     visited: bool = Query(False, description='是否只显示已访问的年份'),
-    visit_year: str = Query('', description='到访年份')
+    visit_year: str = Query('', description='到访年份'),
+    transboundary: bool = Query(None, description='是否只显示跨国遗产'),
+    danger: bool = Query(None, description='是否只显示濒危遗产')
 ):
     """获取所有列入年份"""
     years = db.get_years(
         country=country,
         category=category,
         visited_only=visited,
-        visit_year=visit_year
+        visit_year=visit_year,
+        transboundary=transboundary,
+        danger=danger
     )
     return {'success': True, 'data': years}
 
@@ -156,13 +180,17 @@ def get_years(
 def get_visit_years(
     country: str = Query('', description='国家名称'),
     category: str = Query('', description='遗产类别'),
-    date_inscribed: str = Query('', description='列入年份')
+    date_inscribed: str = Query('', description='列入年份'),
+    transboundary: bool = Query(None, description='是否只显示跨国遗产'),
+    danger: bool = Query(None, description='是否只显示濒危遗产')
 ):
     """获取所有到访年份"""
     years = db.get_visit_years(
         country=country,
         category=category,
-        date_inscribed=date_inscribed
+        date_inscribed=date_inscribed,
+        transboundary=transboundary,
+        danger=danger
     )
     return {'success': True, 'data': years}
 
@@ -193,7 +221,7 @@ def remove_visit(unique_number: int):
     return {'success': True, 'data': {}}
 
 
-@app.get("/api/visited")
+@app.get("/api/visited", response_model=VisitedSitesResponse)
 def get_visited_sites(
     page: int = Query(1, ge=1, description='页码'),
     limit: int = Query(20, ge=1, le=100, description='每页数量')
@@ -223,6 +251,86 @@ def get_stats():
 def health():
     """健康检查"""
     return {'status': 'ok'}
+
+
+# ==================== 导入管理 API ====================
+
+@app.post("/api/admin/import/analyze")
+async def analyze_import(file: UploadFile = File(...)):
+    """分析上传的 Excel 文件，返回差异摘要"""
+    # 保存临时文件
+    with tempfile.NamedTemporaryFile(delete=False, suffix='.xlsx') as tmp:
+        content = await file.read()
+        tmp.write(content)
+        tmp_path = tmp.name
+
+    try:
+        handler = ImportHandler()
+        result = handler.validate_and_analyze(tmp_path)
+
+        if not result.is_valid:
+            return JSONResponse(
+                status_code=400,
+                content={'success': False, 'error': f'缺少必要列: {result.missing_columns}'}
+            )
+
+        return {
+            'success': True,
+            'data': {
+                'is_valid': True,
+                'total_rows': result.total_rows,
+                'summary': {
+                    'to_add': len(result.to_add),
+                    'to_update': len(result.to_update),
+                    'to_delete': len(result.to_delete)
+                },
+                'additions': result.to_add[:10],
+                'updates': result.to_update[:10],
+                'deletions': result.to_delete[:10]
+            }
+        }
+    finally:
+        os.unlink(tmp_path)
+
+
+@app.post("/api/admin/import/confirm")
+async def confirm_import(
+    file: UploadFile = File(...),
+    changes: str = Query(..., description='JSON 字符串格式的变更信息')
+):
+    """确认执行导入"""
+    import json
+    changes_dict = json.loads(changes)
+    add_numbers = changes_dict.get('add_unique_numbers', [])
+    update_numbers = changes_dict.get('update_unique_numbers', [])
+    delete_numbers = changes_dict.get('delete_unique_numbers', [])
+
+    # 保存临时文件
+    with tempfile.NamedTemporaryFile(delete=False, suffix='.xlsx') as tmp:
+        content = await file.read()
+        tmp.write(content)
+        tmp_path = tmp.name
+
+    try:
+        handler = ImportHandler()
+        stats = handler.execute_import(add_numbers, update_numbers, delete_numbers, tmp_path)
+
+        return {
+            'success': True,
+            'data': {
+                'added': stats['added'],
+                'updated': stats['updated'],
+                'deleted': stats['deleted'],
+                'message': f'成功新增 {stats["added"]} 条，更新 {stats["updated"]} 条，删除 {stats["deleted"]} 条遗产记录'
+            }
+        }
+    except Exception as e:
+        return JSONResponse(
+            status_code=500,
+            content={'success': False, 'error': str(e)}
+        )
+    finally:
+        os.unlink(tmp_path)
 
 
 # ==================== 异常处理 ====================

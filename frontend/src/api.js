@@ -63,3 +63,25 @@ export const heritageAPI = {
     return api.get('/health')
   }
 }
+
+// 导入管理 API
+export const importAPI = {
+  // 分析上传的文件
+  analyze(file) {
+    const formData = new FormData()
+    formData.append('file', file)
+    return api.post('/admin/import/analyze', formData, {
+      headers: { 'Content-Type': 'multipart/form-data' }
+    })
+  },
+
+  // 确认执行导入
+  confirm(file, changes) {
+    const formData = new FormData()
+    formData.append('file', file)
+    formData.append('changes', JSON.stringify(changes))
+    return api.post('/admin/import/confirm', formData, {
+      headers: { 'Content-Type': 'multipart/form-data' }
+    })
+  }
+}

@@ -24,7 +24,7 @@ class DBHandler:
 
     # ==================== Sites 操作 ====================
 
-    def get_sites(
+    def get_heritage_sites(
         self,
         country: str = '',
         category: str = '',
@@ -32,21 +32,27 @@ class DBHandler:
         search: str = '',
         visited_only: bool = False,
         visit_year: str = '',
+        transboundary: bool = None,
+        danger: bool = None,
         page: int = 1,
         limit: int = 20
     ) -> Tuple[List[Dict], int, Dict[str, int]]:
         """
         获取遗产列表
 
+        Args:
+            transboundary: 是否只显示跨国遗产 (True=是跨国, False=不是跨国, None=不限制)
+            danger: 是否只显示濒危遗产 (True=是濒危, False=不是濒危, None=不限制)
+
         Returns:
-            sites: 遗产列表
+            heritage_sites: 遗产列表
             total: 总数
             by_category: 按类别统计
         """
         query = '''
             SELECT s.*, v.visit_date
-            FROM sites s
-            LEFT JOIN visits v ON s.unique_number = v.unique_number
+            FROM heritage_sites s
+            LEFT JOIN heritage_visits v ON s.unique_number = v.unique_number
             WHERE 1=1
         '''
         params = []
@@ -75,6 +81,18 @@ class DBHandler:
             query += ' AND strftime("%Y", v.visit_date) = ?'
             params.append(visit_year)
 
+        # 跨国遗产筛选 (通过检查 country_zh 是否包含逗号)
+        if transboundary is True or transboundary == 'true':
+            query += ' AND (s.country_zh LIKE "%,%" OR (s.country_en LIKE "%,%" AND (s.country_zh IS NULL OR s.country_zh = "")))'
+        elif transboundary is False or transboundary == 'false':
+            query += ' AND s.country_zh NOT LIKE "%,%" AND (s.country_en NOT LIKE "%,%" OR s.country_zh IS NOT NULL)'
+
+        # 濒危遗产筛选 (danger=1 表示濒危, 0 表示非濒危)
+        if danger is True or danger == 'true':
+            query += ' AND s.danger = 1'
+        elif danger is False or danger == 'false':
+            query += ' AND s.danger = 0'
+
         with self.get_connection() as conn:
             cursor = conn.cursor()
 
@@ -94,9 +112,9 @@ class DBHandler:
             params.extend([limit, offset])
 
             cursor.execute(query, params)
-            sites = [dict(row) for row in cursor.fetchall()]
+            heritage_sites = [dict(row) for row in cursor.fetchall()]
 
-            return sites, total, by_category
+            return heritage_sites, total, by_category
 
     def get_site_by_id(self, unique_number: int) -> Optional[Dict[str, Any]]:
         """根据ID获取遗产详情"""
@@ -104,8 +122,8 @@ class DBHandler:
             cursor = conn.cursor()
             cursor.execute('''
                 SELECT s.*, v.visit_date
-                FROM sites s
-                LEFT JOIN visits v ON s.unique_number = v.unique_number
+                FROM heritage_sites s
+                LEFT JOIN heritage_visits v ON s.unique_number = v.unique_number
                 WHERE s.unique_number = ?
             ''', (unique_number,))
             row = cursor.fetchone()
@@ -115,7 +133,9 @@ class DBHandler:
         self,
         visited_only: bool = False,
         visit_year: str = '',
-        date_inscribed: str = ''
+        date_inscribed: str = '',
+        transboundary: bool = None,
+        danger: bool = None
     ) -> List[Dict[str, str]]:
         """获取所有国家列表"""
         with self.get_connection() as conn:
@@ -124,8 +144,8 @@ class DBHandler:
             # 构建基础查询
             query = '''
                 SELECT DISTINCT s.country_zh
-                FROM sites s
-                LEFT JOIN visits v ON s.unique_number = v.unique_number
+                FROM heritage_sites s
+                LEFT JOIN heritage_visits v ON s.unique_number = v.unique_number
             '''
             params = []
             where_clauses = []
@@ -141,6 +161,18 @@ class DBHandler:
             if date_inscribed:
                 where_clauses.append('s.date_inscribed = ?')
                 params.append(int(date_inscribed))
+
+            # 添加 transboundary 过滤
+            if transboundary is True or transboundary == 'true':
+                where_clauses.append('(s.country_zh LIKE "%,%" OR (s.country_en LIKE "%,%" AND (s.country_zh IS NULL OR s.country_zh = "")))')
+            elif transboundary is False or transboundary == 'false':
+                where_clauses.append('s.country_zh NOT LIKE "%,%" AND (s.country_en NOT LIKE "%,%" OR s.country_zh IS NOT NULL)')
+
+            # 添加 danger 过滤 (danger=1 表示濒危, 0 表示非濒危)
+            if danger is True or danger == 'true':
+                where_clauses.append('s.danger = 1')
+            elif danger is False or danger == 'false':
+                where_clauses.append('s.danger = 0')
 
             # 组合 WHERE 子句
             if where_clauses:
@@ -165,24 +197,26 @@ class DBHandler:
         country: str = '',
         visited_only: bool = False,
         visit_year: str = '',
-        date_inscribed: str = ''
+        date_inscribed: str = '',
+        transboundary: bool = None,
+        danger: bool = None
     ) -> List[str]:
         """获取所有遗产类别"""
         with self.get_connection() as conn:
             cursor = conn.cursor()
 
-            query = 'SELECT DISTINCT s.category FROM sites s'
+            query = 'SELECT DISTINCT s.category FROM heritage_sites s'
             params = []
             joins = []
             where_clauses = []
 
             # 处理 visit_year 和 visited_only
             if visit_year:
-                joins.append('INNER JOIN visits v ON s.unique_number = v.unique_number')
+                joins.append('INNER JOIN heritage_visits v ON s.unique_number = v.unique_number')
                 where_clauses.append("strftime('%Y', v.visit_date) = ?")
                 params.append(visit_year)
             elif visited_only:
-                joins.append('INNER JOIN visits v ON s.unique_number = v.unique_number')
+                joins.append('INNER JOIN heritage_visits v ON s.unique_number = v.unique_number')
                 where_clauses.append('v.visit_date IS NOT NULL')
 
             # 处理 date_inscribed
@@ -194,6 +228,18 @@ class DBHandler:
             if country:
                 where_clauses.append('s.country_zh LIKE ?')
                 params.append(f'%{country}%')
+
+            # 处理 transboundary
+            if transboundary is True or transboundary == 'true':
+                where_clauses.append('(s.country_zh LIKE "%,%" OR (s.country_en LIKE "%,%" AND (s.country_zh IS NULL OR s.country_zh = "")))')
+            elif transboundary is False or transboundary == 'false':
+                where_clauses.append('s.country_zh NOT LIKE "%,%" AND (s.country_en NOT LIKE "%,%" OR s.country_zh IS NOT NULL)')
+
+            # 处理 danger (danger=1 表示濒危, 0 表示非濒危)
+            if danger is True or danger == 'true':
+                where_clauses.append('s.danger = 1')
+            elif danger is False or danger == 'false':
+                where_clauses.append('s.danger = 0')
 
             # 组合 JOIN 和 WHERE
             if joins:
@@ -211,39 +257,52 @@ class DBHandler:
         country: str = '',
         category: str = '',
         visited_only: bool = False,
-        visit_year: str = ''
+        visit_year: str = '',
+        transboundary: bool = None,
+        danger: bool = None
     ) -> List[int]:
         """获取所有列入年份"""
         with self.get_connection() as conn:
             cursor = conn.cursor()
 
-            query = 'SELECT DISTINCT s.date_inscribed FROM sites s'
+            query = 'SELECT DISTINCT s.date_inscribed FROM heritage_sites s'
             params = []
             joins = []
+            where_clauses = []
 
             if visit_year:
-                joins.append('INNER JOIN visits v ON s.unique_number = v.unique_number')
-                joins.append("WHERE strftime('%Y', v.visit_date) = ?")
+                joins.append('INNER JOIN heritage_visits v ON s.unique_number = v.unique_number')
+                where_clauses.append("strftime('%Y', v.visit_date) = ?")
                 params.append(visit_year)
             elif visited_only:
-                joins.append('INNER JOIN visits v ON s.unique_number = v.unique_number')
-                joins.append('WHERE v.visit_date IS NOT NULL')
+                joins.append('INNER JOIN heritage_visits v ON s.unique_number = v.unique_number')
+                where_clauses.append('v.visit_date IS NOT NULL')
+
+            # 处理 transboundary
+            if transboundary is True or transboundary == 'true':
+                where_clauses.append('(s.country_zh LIKE "%,%" OR (s.country_en LIKE "%,%" AND (s.country_zh IS NULL OR s.country_zh = "")))')
+            elif transboundary is False or transboundary == 'false':
+                where_clauses.append('s.country_zh NOT LIKE "%,%" AND (s.country_en NOT LIKE "%,%" OR s.country_zh IS NOT NULL)')
+
+            # 处理 danger (danger=1 表示濒危, 0 表示非濒危)
+            if danger is True or danger == 'true':
+                where_clauses.append('s.danger = 1')
+            elif danger is False or danger == 'false':
+                where_clauses.append('s.danger = 0')
 
             if country:
-                if joins:
-                    query += ' ' + ' '.join(joins) + ' AND s.country_zh LIKE ?'
-                else:
-                    query += ' WHERE s.country_zh LIKE ?'
+                where_clauses.append('s.country_zh LIKE ?')
                 params.append(f'%{country}%')
-            elif joins:
-                query += ' ' + ' '.join(joins)
 
             if category:
-                if 'WHERE' in query:
-                    query += ' AND s.category = ?'
-                else:
-                    query += ' WHERE s.category = ?'
+                where_clauses.append('s.category = ?')
                 params.append(category)
+
+            # 组合查询
+            if joins:
+                query += ' ' + ' '.join(joins)
+            if where_clauses:
+                query += ' WHERE ' + ' AND '.join(where_clauses)
 
             query += ' ORDER BY s.date_inscribed DESC'
 
@@ -255,7 +314,9 @@ class DBHandler:
         country: str = '',
         category: str = '',
         date_inscribed: str = '',
-        visited_only: bool = False
+        visited_only: bool = False,
+        transboundary: bool = None,
+        danger: bool = None
     ) -> List[int]:
         """获取所有有到访记录的年份"""
         with self.get_connection() as conn:
@@ -263,8 +324,8 @@ class DBHandler:
 
             query = '''
                 SELECT DISTINCT CAST(strftime('%Y', v.visit_date) AS INTEGER) as visit_year
-                FROM visits v
-                INNER JOIN sites s ON v.unique_number = s.unique_number
+                FROM heritage_visits v
+                INNER JOIN heritage_sites s ON v.unique_number = s.unique_number
             '''
             params = []
             where_clauses = ['v.visit_date IS NOT NULL']
@@ -282,7 +343,17 @@ class DBHandler:
                 where_clauses.append('s.date_inscribed = ?')
                 params.append(int(date_inscribed))
 
-            # 如果只是获取已访问，不需要额外过滤（visit years 本身就是从 visits 表来的）
+            # 处理 transboundary
+            if transboundary is True or transboundary == 'true':
+                where_clauses.append('(s.country_zh LIKE "%,%" OR (s.country_en LIKE "%,%" AND (s.country_zh IS NULL OR s.country_zh = "")))')
+            elif transboundary is False or transboundary == 'false':
+                where_clauses.append('s.country_zh NOT LIKE "%,%" AND (s.country_en NOT LIKE "%,%" OR s.country_zh IS NOT NULL)')
+
+            # 处理 danger (danger=1 表示濒危, 0 表示非濒危)
+            if danger is True or danger == 'true':
+                where_clauses.append('s.danger = 1')
+            elif danger is False or danger == 'false':
+                where_clauses.append('s.danger = 0')
 
             # 组合 WHERE 子句
             if where_clauses:
@@ -295,25 +366,25 @@ class DBHandler:
 
     # ==================== Visits 操作 ====================
 
-    def get_visited_sites(self, page: int = 1, limit: int = 20) -> Tuple[List[Dict], int]:
+    def get_visited_heritage_sites(self, page: int = 1, limit: int = 20) -> Tuple[List[Dict], int]:
         """获取已到访的遗产列表"""
         with self.get_connection() as conn:
             cursor = conn.cursor()
 
-            cursor.execute('SELECT COUNT(*) as total FROM visits')
+            cursor.execute('SELECT COUNT(*) as total FROM heritage_visits')
             total = cursor.fetchone()['total']
 
             offset = (page - 1) * limit
             cursor.execute('''
                 SELECT s.*, v.visit_date
-                FROM sites s
-                INNER JOIN visits v ON s.unique_number = v.unique_number
+                FROM heritage_sites s
+                INNER JOIN heritage_visits v ON s.unique_number = v.unique_number
                 ORDER BY s.unique_number
                 LIMIT ? OFFSET ?
             ''', (limit, offset))
-            sites = [dict(row) for row in cursor.fetchall()]
+            heritage_sites = [dict(row) for row in cursor.fetchall()]
 
-            return sites, total
+            return heritage_sites, total
 
     def add_visit(self, unique_number: int, visit_date: Optional[str] = None) -> Optional[Dict[str, Any]]:
         """添加或更新访问记录"""
@@ -321,19 +392,19 @@ class DBHandler:
             cursor = conn.cursor()
 
             # 检查站点是否存在
-            cursor.execute('SELECT * FROM sites WHERE unique_number = ?', (unique_number,))
+            cursor.execute('SELECT * FROM heritage_sites WHERE unique_number = ?', (unique_number,))
             if not cursor.fetchone():
                 return None
 
             # 检查是否已有访问记录
-            cursor.execute('SELECT * FROM visits WHERE unique_number = ?', (unique_number,))
+            cursor.execute('SELECT * FROM heritage_visits WHERE unique_number = ?', (unique_number,))
             existing = cursor.fetchone()
 
             if existing:
-                cursor.execute('UPDATE visits SET visit_date = ? WHERE unique_number = ?',
+                cursor.execute('UPDATE heritage_visits SET visit_date = ? WHERE unique_number = ?',
                                (visit_date, unique_number))
             else:
-                cursor.execute('INSERT INTO visits (unique_number, visit_date) VALUES (?, ?)',
+                cursor.execute('INSERT INTO heritage_visits (unique_number, visit_date) VALUES (?, ?)',
                                (unique_number, visit_date))
 
             conn.commit()
@@ -341,8 +412,8 @@ class DBHandler:
             # 返回更新后的记录
             cursor.execute('''
                 SELECT s.*, v.visit_date
-                FROM sites s
-                LEFT JOIN visits v ON s.unique_number = v.unique_number
+                FROM heritage_sites s
+                LEFT JOIN heritage_visits v ON s.unique_number = v.unique_number
                 WHERE s.unique_number = ?
             ''', (unique_number,))
             row = cursor.fetchone()
@@ -352,7 +423,7 @@ class DBHandler:
         """删除访问记录"""
         with self.get_connection() as conn:
             cursor = conn.cursor()
-            cursor.execute('DELETE FROM visits WHERE unique_number = ?', (unique_number,))
+            cursor.execute('DELETE FROM heritage_visits WHERE unique_number = ?', (unique_number,))
             conn.commit()
             return cursor.rowcount > 0
 
@@ -364,15 +435,15 @@ class DBHandler:
             cursor = conn.cursor()
 
             # 总遗产数
-            cursor.execute('SELECT COUNT(*) as total FROM sites')
+            cursor.execute('SELECT COUNT(*) as total FROM heritage_sites')
             total = cursor.fetchone()['total']
 
             # 已到访数
-            cursor.execute('SELECT COUNT(*) as visited FROM visits')
+            cursor.execute('SELECT COUNT(*) as visited FROM heritage_visits')
             visited = cursor.fetchone()['visited']
 
             # 国家数
-            cursor.execute('SELECT country_zh FROM sites')
+            cursor.execute('SELECT country_zh FROM heritage_sites')
             countries_set = set()
             for row in cursor.fetchall():
                 for c in row['country_zh'].split(','):
@@ -382,12 +453,12 @@ class DBHandler:
             countries = len(countries_set)
 
             # 按类别统计
-            cursor.execute('SELECT category, COUNT(*) as cnt FROM sites GROUP BY category')
+            cursor.execute('SELECT category, COUNT(*) as cnt FROM heritage_sites GROUP BY category')
             by_category = {row['category']: row['cnt'] for row in cursor.fetchall()}
 
             return {
-                'total_sites': total,
-                'visited_sites': visited,
+                'total_heritage_sites': total,
+                'visited_heritage_sites': visited,
                 'total_countries': countries,
                 'by_category': by_category
             }

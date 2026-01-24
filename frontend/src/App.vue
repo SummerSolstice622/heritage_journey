@@ -12,6 +12,9 @@
               {{ stats.total_countries }} 个国家
             </span>
           </div>
+          <el-button @click="showImportDialog = true" size="small">
+            <el-icon><Upload /></el-icon> 导入新数据
+          </el-button>
         </div>
       </div>
     </header>
@@ -21,8 +24,9 @@
       <div class="container">
         <!-- 过滤和搜索 -->
         <div class="filter-bar card">
+          <!-- 第一行：下拉框 + 搜索 -->
           <div class="filter-row">
-            <el-select v-model="filters.country" @change="onCountryChange" placeholder="国家" clearable filterable style="width: 180px">
+            <el-select v-model="filters.country" @change="onCountryChange" placeholder="国家" clearable filterable style="width: 140px">
               <el-option
                 v-for="country in countries"
                 :key="country.country_zh"
@@ -39,10 +43,10 @@
                 :value="cat"
               />
             </el-select>
-            <el-select v-model="filters.date_inscribed" @change="onDateInscribedChange" placeholder="列入年份" clearable style="width: 140px">
+            <el-select v-model="filters.date_inscribed" @change="onDateInscribedChange" placeholder="列入年份" clearable style="width: 120px">
               <el-option v-for="year in years" :key="year" :label="String(year)" :value="year" />
             </el-select>
-            <el-select v-model="filters.visit_year" @change="onVisitYearChange" placeholder="到访年份" clearable style="width: 140px">
+            <el-select v-model="filters.visit_year" @change="onVisitYearChange" placeholder="到访年份" clearable style="width: 120px">
               <el-option v-for="year in visitYears" :key="year" :label="String(year)" :value="year" />
             </el-select>
             <el-input
@@ -51,33 +55,41 @@
               placeholder="搜索名称..."
               prefix-icon="Search"
               clearable
-              style="width: 200px"
+              style="width: 180px"
             />
-            <el-checkbox v-model="filters.visited_only" @change="onVisitedChange">只显示已到访</el-checkbox>
-            <el-button type="primary" @click="resetFilters">清除</el-button>
+          </div>
+
+          <!-- 第二行：复选框组 + 清除按钮 -->
+          <div class="filter-row">
+            <div class="filter-options">
+              <el-checkbox v-model="filters.visited_only" @change="onVisitedChange">只显示已到访</el-checkbox>
+              <el-checkbox v-model="filters.transboundary" @change="onTransboundaryChange">跨国遗产</el-checkbox>
+              <el-checkbox v-model="filters.danger" @change="onDangerChange">濒危遗产</el-checkbox>
+            </div>
+            <el-button type="primary" @click="resetFilters" size="small">清除</el-button>
           </div>
         </div>
 
-        <!-- 过滤结果数量 -->
-        <div class="filter-result">
-          <span v-if="pagination">共找到 {{ pagination.total }} 处遗产</span>
-          <span v-if="byCategory && Object.keys(byCategory).length" class="category-stats">
-            (文化遗产: {{ byCategory['C'] || 0 }},
-            自然遗产: {{ byCategory['N'] || 0 }},
-            混合遗产: {{ byCategory['C/N'] || 0 }})
-          </span>
-        </div>
-
-        <!-- 视图切换 -->
-        <div class="view-tabs">
-          <el-radio-group v-model="viewMode" size="small">
-            <el-radio-button label="list" @click="switchToList">
-              <el-icon><List /></el-icon> 列表
-            </el-radio-button>
-            <el-radio-button label="map" @click="switchToMap">
-              <el-icon><Location /></el-icon> 地图
-            </el-radio-button>
-          </el-radio-group>
+        <!-- 过滤结果数量 + 视图切换 -->
+        <div class="result-bar">
+          <div class="filter-result">
+            <span v-if="pagination">共找到 {{ pagination.total }} 处遗产</span>
+            <span v-if="byCategory && Object.keys(byCategory).length" class="category-stats">
+              (文化遗产: {{ byCategory['C'] || 0 }},
+              自然遗产: {{ byCategory['N'] || 0 }},
+              混合遗产: {{ byCategory['C/N'] || 0 }})
+            </span>
+          </div>
+          <div class="view-tabs">
+            <el-radio-group v-model="viewMode" size="small">
+              <el-radio-button label="list" @click="switchToList">
+                <el-icon><List /></el-icon> 列表
+              </el-radio-button>
+              <el-radio-button label="map" @click="switchToMap">
+                <el-icon><Location /></el-icon> 地图
+              </el-radio-button>
+            </el-radio-group>
+          </div>
         </div>
 
         <!-- 遗产列表 / 地图 -->
@@ -149,6 +161,95 @@
       </template>
     </el-dialog>
 
+    <!-- 导入数据弹窗 -->
+    <el-dialog v-model="showImportDialog" title="导入世界遗产数据" width="700px" destroy-on-close>
+      <!-- 步骤1：上传文件 -->
+      <div v-if="importStep === 1">
+        <el-upload
+          drag
+          accept=".xlsx"
+          :auto-upload="false"
+          :on-change="handleFileChange"
+          :limit="1"
+        >
+          <el-icon class="el-icon--upload"><UploadFilled /></el-icon>
+          <div class="el-upload__text">将文件拖到此处，或<em>点击上传</em></div>
+          <template #tip>
+            <div class="el-upload__tip">支持 .xlsx 格式，建议上传最新的 UNESCO 世界遗产列表</div>
+          </template>
+        </el-upload>
+      </div>
+
+      <!-- 步骤2：显示差异摘要 -->
+      <div v-else-if="importStep === 2">
+        <el-alert type="info" :closable="false" show-icon style="margin-bottom: 16px;">
+          分析完成，请确认以下变更：
+        </el-alert>
+
+        <!-- 统计摘要 -->
+        <el-row :gutter="16" style="margin-bottom: 20px;">
+          <el-col :span="8">
+            <el-statistic title="将新增" :value="importSummary.to_add" />
+          </el-col>
+          <el-col :span="8">
+            <el-statistic title="将更新" :value="importSummary.to_update" />
+          </el-col>
+          <el-col :span="8">
+            <el-statistic title="将删除" :value="importSummary.to_delete" />
+          </el-col>
+        </el-row>
+
+        <!-- 详细变更列表 -->
+        <el-collapse v-model="activeCollapse">
+          <el-collapse-item title="新增遗产（点击展开）" name="add" v-if="importAdditions.length">
+            <el-table :data="importAdditions" max-height="200" size="small">
+              <el-table-column prop="unique_number" label="编号" width="80" />
+              <el-table-column prop="name_zh" label="中文名" />
+              <el-table-column prop="name_en" label="英文名" />
+            </el-table>
+          </el-collapse-item>
+
+          <el-collapse-item title="将更新的遗产（点击展开）" name="update" v-if="importUpdates.length">
+            <el-table :data="importUpdates" max-height="200" size="small">
+              <el-table-column prop="unique_number" label="编号" width="80" />
+              <el-table-column prop="name_zh" label="名称" />
+              <el-table-column prop="changed_fields" label="变更字段">
+                <template #default="{ row }">
+                  <el-tag v-for="field in row.changed_fields" :key="field" size="small" type="info">
+                    {{ field }}
+                  </el-tag>
+                </template>
+              </el-table-column>
+            </el-table>
+          </el-collapse-item>
+
+          <el-collapse-item title="将删除的遗产（点击展开）" name="delete" v-if="importDeletions.length">
+            <el-table :data="importDeletions" max-height="200" size="small">
+              <el-table-column prop="unique_number" label="编号" width="80" />
+              <el-table-column prop="name_zh" label="中文名" />
+              <el-table-column prop="name_en" label="英文名" />
+            </el-table>
+          </el-collapse-item>
+        </el-collapse>
+      </div>
+
+      <!-- 步骤3：导入结果 -->
+      <div v-else-if="importStep === 3">
+        <el-result :icon="importResult.success ? 'success' : 'error'" :title="importResult.success ? '导入成功' : '导入失败'" :sub-title="importResult.message">
+          <template #extra>
+            <el-button type="primary" @click="closeImportDialog">完成</el-button>
+          </template>
+        </el-result>
+      </div>
+
+      <template #footer>
+        <el-button @click="cancelImport" v-if="importStep === 2">取消</el-button>
+        <el-button type="primary" @click="confirmImport" :loading="importing" v-if="importStep === 2">
+          确认导入 ({{ importSummary.to_add + importSummary.to_update + importSummary.to_delete }} 项变更)
+        </el-button>
+      </template>
+    </el-dialog>
+
     <!-- 底部 -->
     <footer class="app-footer">
       <p>世界遗产浏览器 | 数据来自 UNESCO 世界遗产列表</p>
@@ -160,8 +261,9 @@
 import { ref, reactive, onMounted, watch, nextTick } from 'vue'
 import L from 'leaflet'
 import 'leaflet/dist/leaflet.css'
-import { heritageAPI } from './api'
+import { heritageAPI, importAPI } from './api'
 import SiteCard from './components/SiteCard.vue'
+import { UploadFilled } from '@element-plus/icons-vue'
 
 export default {
   name: 'App',
@@ -188,13 +290,27 @@ export default {
     const selectedSite = ref(null)
     const selectedDate = ref('')
 
+    // 导入相关
+    const showImportDialog = ref(false)
+    const importStep = ref(1)
+    const importFile = ref(null)
+    const importSummary = ref({ to_add: 0, to_update: 0, to_delete: 0 })
+    const importAdditions = ref([])
+    const importUpdates = ref([])
+    const importDeletions = ref([])
+    const importing = ref(false)
+    const importResult = ref({ success: false, message: '' })
+    const activeCollapse = ref(['add', 'update', 'delete'])
+
     const filters = reactive({
       country: '',
       category: '',
       date_inscribed: '',
       visit_year: '',
       search: '',
-      visited_only: false
+      visited_only: false,
+      transboundary: false,
+      danger: false
     })
 
     // 获取遗产列表
@@ -208,6 +324,8 @@ export default {
           search: filters.search || undefined,
           visited: filters.visited_only ? 'true' : undefined,
           visit_year: filters.visit_year || undefined,
+          transboundary: filters.transboundary ? 'true' : undefined,
+          danger: filters.danger ? 'true' : undefined,
           page: currentPage.value,
           limit: 12
         })
@@ -227,7 +345,9 @@ export default {
         const params = {}
         if (filters.visited_only) params.visited = 'true'
         if (filters.visit_year) params.visit_year = filters.visit_year
+        if (filters.transboundary) params.transboundary = 'true'
         if (filters.date_inscribed) params.date_inscribed = filters.date_inscribed
+        if (filters.danger) params.danger = 'true'
         const response = await heritageAPI.getCountries(params)
         countries.value = response.data.data
       } catch (error) {
@@ -243,6 +363,8 @@ export default {
         if (filters.visited_only) params.visited = 'true'
         if (filters.visit_year) params.visit_year = filters.visit_year
         if (filters.date_inscribed) params.date_inscribed = filters.date_inscribed
+        if (filters.transboundary) params.transboundary = 'true'
+        if (filters.danger) params.danger = 'true'
         console.log('[fetchCategories] params:', params)
         const response = await heritageAPI.getCategories(params)
         console.log('[fetchCategories] response:', response.data.data)
@@ -260,6 +382,8 @@ export default {
         if (filters.category) params.category = filters.category
         if (filters.visited_only) params.visited = 'true'
         if (filters.visit_year) params.visit_year = filters.visit_year
+        if (filters.transboundary) params.transboundary = 'true'
+        if (filters.danger) params.danger = 'true'
         const response = await heritageAPI.getYears(params)
         years.value = response.data.data
       } catch (error) {
@@ -274,6 +398,8 @@ export default {
         if (filters.country) params.country = filters.country
         if (filters.category) params.category = filters.category
         if (filters.date_inscribed) params.date_inscribed = filters.date_inscribed
+        if (filters.transboundary) params.transboundary = 'true'
+        if (filters.danger) params.danger = 'true'
         const response = await heritageAPI.getVisitYears(params)
         visitYears.value = response.data.data
       } catch (error) {
@@ -300,7 +426,9 @@ export default {
           date_inscribed: filters.date_inscribed || undefined,
           search: filters.search || undefined,
           visited: filters.visited_only ? 'true' : undefined,
-          visit_year: filters.visit_year || undefined
+          visit_year: filters.visit_year || undefined,
+          transboundary: filters.transboundary ? 'true' : undefined,
+          danger: filters.danger ? 'true' : undefined
         })
         mapSites.value = response.data.data
       } catch (error) {
@@ -343,6 +471,26 @@ export default {
     const onVisitedChange = () => {
       currentPage.value = 1
       // 不清空任何 filters
+      fetchCountries()
+      fetchCategories()
+      fetchYears()
+      fetchVisitYears()
+      fetchSites()
+    }
+
+    // 跨国遗产复选框变化时更新其他下拉框选项（不清空任何已选条件）
+    const onTransboundaryChange = () => {
+      currentPage.value = 1
+      fetchCountries()
+      fetchCategories()
+      fetchYears()
+      fetchVisitYears()
+      fetchSites()
+    }
+
+    // 濒危遗产复选框变化时更新其他下拉框选项（不清空任何已选条件）
+    const onDangerChange = () => {
+      currentPage.value = 1
       fetchCountries()
       fetchCategories()
       fetchYears()
@@ -444,6 +592,8 @@ export default {
       filters.visit_year = ''
       filters.search = ''
       filters.visited_only = false
+      filters.transboundary = false
+      filters.danger = false
       currentPage.value = 1
       fetchCountries()
       fetchCategories()
@@ -452,11 +602,94 @@ export default {
       fetchSites()
     }
 
+    // 导入相关函数
+    const handleFileChange = (file) => {
+      importFile.value = file.raw
+      analyzeFile()
+    }
+
+    const analyzeFile = async () => {
+      if (!importFile.value) return
+
+      try {
+        const response = await importAPI.analyze(importFile.value)
+        if (response.data.success) {
+          importSummary.value = response.data.data.summary
+          importAdditions.value = response.data.data.additions
+          importUpdates.value = response.data.data.updates
+          importDeletions.value = response.data.data.deletions
+          importStep.value = 2
+        }
+      } catch (error) {
+        console.error('分析文件失败:', error)
+        importResult.value = {
+          success: false,
+          message: error.response?.data?.error || '分析文件失败，请重试'
+        }
+        importStep.value = 3
+      }
+    }
+
+    const confirmImport = async () => {
+      if (!importFile.value) return
+
+      importing.value = true
+      try {
+        const changes = {
+          add_unique_numbers: importAdditions.value.map(a => a.unique_number),
+          update_unique_numbers: importUpdates.value.map(u => u.unique_number),
+          delete_unique_numbers: importDeletions.value.map(d => d.unique_number)
+        }
+
+        const response = await importAPI.confirm(importFile.value, changes)
+        if (response.data.success) {
+          importResult.value = {
+            success: true,
+            message: response.data.data.message
+          }
+          importStep.value = 3
+
+          // 刷新数据
+          fetchSites()
+          fetchStats()
+        }
+      } catch (error) {
+        importResult.value = {
+          success: false,
+          message: error.response?.data?.error || '导入失败，请重试'
+        }
+        importStep.value = 3
+      } finally {
+        importing.value = false
+      }
+    }
+
+    const cancelImport = () => {
+      showImportDialog.value = false
+      resetImportState()
+    }
+
+    const closeImportDialog = () => {
+      showImportDialog.value = false
+      resetImportState()
+    }
+
+    const resetImportState = () => {
+      importStep.value = 1
+      importFile.value = null
+      importSummary.value = { to_add: 0, to_update: 0, to_delete: 0 }
+      importAdditions.value = []
+      importUpdates.value = []
+      importDeletions.value = []
+      importing.value = false
+      importResult.value = { success: false, message: '' }
+    }
+
     // 监听
     watch(currentPage, () => {
       if (viewMode.value === 'list') fetchSites()
     })
-    watch(() => [filters.country, filters.category, filters.date_inscribed, filters.visit_year, filters.search, filters.visited_only], async () => {
+    watch(() => [filters.country, filters.category, filters.date_inscribed, filters.visit_year, filters.search, filters.visited_only, filters.transboundary, filters.danger], async () => {
       if (viewMode.value === 'list') {
         fetchSites()
       } else {
@@ -544,9 +777,12 @@ export default {
       filters, showDatePicker, showUnvisitConfirm, selectedSite, selectedDate,
       viewMode, mapContainer,
       fetchSites, fetchCountries, fetchCategories, fetchYears, fetchVisitYears, fetchStats, fetchAllSitesForMap,
-      onCountryChange, onCategoryChange, onDateInscribedChange, onVisitedChange, onVisitYearChange, openDatePicker, closeDatePicker,
+      onCountryChange, onCategoryChange, onDateInscribedChange, onVisitedChange, onTransboundaryChange, onDangerChange, onVisitYearChange, openDatePicker, closeDatePicker,
       confirmVisit, closeUnvisitConfirm, confirmUnvisit, toggleVisit, resetFilters,
-      switchToList, switchToMap, initMap, addSiteMarkers
+      switchToList, switchToMap, initMap, addSiteMarkers,
+      // 导入相关
+      showImportDialog, importStep, importSummary, importAdditions, importUpdates, importDeletions, importing, importResult, activeCollapse,
+      handleFileChange, analyzeFile, confirmImport, cancelImport, closeImportDialog
     }
   }
 }
@@ -684,6 +920,27 @@ html, body {
 
 .view-tabs {
   margin-bottom: 20px;
+}
+
+.result-bar {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 20px;
+}
+
+.filter-options {
+  display: flex;
+  align-items: center;
+  gap: 20px;
+  padding: 8px 16px;
+  background: #f8f9fa;
+  border-radius: 8px;
+  border: 1px solid var(--border-color);
+}
+
+.filter-options .el-checkbox {
+  margin-right: 0;
 }
 
 .map-container {
