@@ -6,7 +6,7 @@ import os
 
 from .cache import HeritageCache, VisitCache
 from .db.sqlite_db import SQLiteHeritageDB, SQLiteVisitDB
-from .db.subabase_db import SubBaseHeritageDB, SubBaseVisitDB
+from .db.supabase_db import SupabaseHeritageDB, SupabaseVisitDB
 from .manager import HeritageManager
 
 
@@ -16,8 +16,8 @@ class AppContainer:
     def __init__(self):
         self._initialized = False
 
-    def initialize(self):
-        """初始化所有依赖"""
+    async def initialize(self):
+        """异步初始化所有依赖"""
         if self._initialized:
             return
 
@@ -26,8 +26,8 @@ class AppContainer:
 
         # 实例化数据库层
         if db_type == "supabase":
-            self.heritage_db = SubBaseHeritageDB()
-            self.visit_db = SubBaseVisitDB()
+            self.heritage_db = SupabaseHeritageDB()
+            self.visit_db = SupabaseVisitDB()
         else:
             self.heritage_db = SQLiteHeritageDB()
             self.visit_db = SQLiteVisitDB()
@@ -48,6 +48,10 @@ class AppContainer:
         self.heritage_manager.init_cache()
 
         self._initialized = True
+
+    async def close(self):
+        """关闭容器"""
+        self._initialized = False
 
 
 # 全局容器实例

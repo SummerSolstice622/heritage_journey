@@ -13,12 +13,13 @@ class HeritageCache:
 
     职责：
     - 全量缓存世界遗产数据
-    - 提供按ID查询方法
+    - 提供按ID查询方法（使用索引优化为O(1)）
     - 不涉及DB交互，不处理业务逻辑
     """
 
     def __init__(self):
         self._cache: List[WorldHeritage] = []  # 私有缓存载体
+        self._index: Dict[int, WorldHeritage] = {}  # 索引：unique_number -> WorldHeritage
 
     def refresh(self, data: List[WorldHeritage]) -> None:
         """
@@ -28,6 +29,7 @@ class HeritageCache:
             data: WorldHeritage实例列表
         """
         self._cache = data.copy()
+        self._index = {h.unique_number: h for h in data}  # 构建索引
 
     def get_all(self) -> List[WorldHeritage]:
         """
@@ -40,7 +42,7 @@ class HeritageCache:
 
     def get_by_id(self, heritage_id: int) -> Optional[WorldHeritage]:
         """
-        按ID查询缓存
+        按ID查询缓存（O(1)复杂度）
 
         Args:
             heritage_id: 遗产ID
@@ -48,10 +50,7 @@ class HeritageCache:
         Returns:
             找到的WorldHeritage实例，未找到返回None
         """
-        for item in self._cache:
-            if item.unique_number == heritage_id:
-                return item
-        return None
+        return self._index.get(heritage_id)
 
     def add(self, heritage: WorldHeritage) -> bool:
         """
@@ -63,9 +62,10 @@ class HeritageCache:
         Returns:
             True表示新增成功，False表示已存在
         """
-        if self.get_by_id(heritage.unique_number):
+        if heritage.unique_number in self._index:
             return False
         self._cache.append(heritage)
+        self._index[heritage.unique_number] = heritage
         return True
 
     def update(self, heritage: WorldHeritage) -> bool:
@@ -78,11 +78,16 @@ class HeritageCache:
         Returns:
             True表示更新成功，False表示不存在
         """
+        if heritage.unique_number not in self._index:
+            return False
+        # 更新列表中的实例
         for i, item in enumerate(self._cache):
             if item.unique_number == heritage.unique_number:
                 self._cache[i] = heritage
-                return True
-        return False
+                break
+        # 更新索引
+        self._index[heritage.unique_number] = heritage
+        return True
 
     def delete(self, heritage_id: int) -> bool:
         """
@@ -94,9 +99,13 @@ class HeritageCache:
         Returns:
             True表示删除成功，False表示不存在
         """
-        original_len = len(self._cache)
+        if heritage_id not in self._index:
+            return False
+        # 从列表中删除
         self._cache = [item for item in self._cache if item.unique_number != heritage_id]
-        return len(self._cache) < original_len
+        # 从索引中删除
+        del self._index[heritage_id]
+        return True
 
     def clear(self) -> None:
         """清空缓存"""

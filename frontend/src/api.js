@@ -51,6 +51,11 @@ export const heritageAPI = {
     return api.get('/heritage/stats')
   },
 
+  // 获取按国家统计的遗产数据
+  getCountryStats() {
+    return api.get('/heritage/country-stats')
+  },
+
   // 导出遗产列表到 xlsx
   exportSites(params = {}) {
     return api.get('/heritage/export', {
@@ -83,6 +88,41 @@ export const importAPI = {
     formData.append('changes', JSON.stringify(changes))
     return api.post('/heritage/admin/import/confirm', formData, {
       headers: { 'Content-Type': 'multipart/form-data' }
+    })
+  }
+}
+
+// 基金收益率 API
+export const fundAPI = {
+  // 获取指定时间段收益率
+  getPeriodReturn(fundCode, startDate, endDate) {
+    return api.get(`/fund/period-return/${fundCode}`, {
+      params: { start_date: startDate, end_date: endDate }
+    })
+  },
+  
+  // 批量获取时间段收益率
+  getBatchPeriodReturn(fundCodes, startDate, endDate) {
+    return api.get('/fund/period-return-batch', {
+      params: {
+        fund_codes: fundCodes.join(','),
+        start_date: startDate,
+        end_date: endDate
+      }
+    })
+  },
+  
+  // 获取年度收益率
+  getYearReturn(fundCode, year) {
+    return api.get(`/fund/year-return/${fundCode}`, {
+      params: { year }
+    })
+  },
+  
+  // 获取月度收益率
+  getMonthReturn(fundCode, year, month) {
+    return api.get(`/fund/month-return/${fundCode}`, {
+      params: { year, month }
     })
   }
 }

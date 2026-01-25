@@ -1,26 +1,30 @@
 """
-FastAPI 后端 API - 世界遗产列表展示
+FastAPI 后端 API - 世界遗产列表展示 + 基金净值
 """
-import asyncio
 from contextlib import asynccontextmanager
 
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
-from .heritage.container import container
+from .fund.container import fund_container
+from .heritage.container import container as heritage_container
 from .heritage.schemas import HealthResponse
 
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     """应用生命周期管理，启动时初始化"""
-    container.initialize()
+    await heritage_container.initialize()
+    await fund_container.initialize()
     yield
+    # 关闭时清理
+    await heritage_container.close()
+    await fund_container.close()
 
 
 app = FastAPI(
-    title="World Heritage API",
-    description="世界遗产浏览器后端 API",
+    title="Life Tracker API",
+    description="世界遗产浏览器 + 基金净值后端 API",
     version="1.0.0",
     docs_url="/docs",
     redoc_url="/redoc",
@@ -38,8 +42,12 @@ app.add_middleware(
 )
 
 # 引入路由
-from .router import heritage_router
+from .router import fund_router, heritage_router
+from .router.llm_router import router as llm_router
+
 app.include_router(heritage_router)
+app.include_router(fund_router)
+app.include_router(llm_router)
 
 
 # ========== 基础端点 ==========

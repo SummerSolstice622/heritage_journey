@@ -2,8 +2,7 @@
 后端业务模型 - dataclass定义
 用于DB/Cache/Manager层内部交互
 """
-from dataclasses import dataclass, field
-from datetime import date, datetime
+from dataclasses import dataclass
 from typing import List, Optional
 
 
@@ -24,6 +23,7 @@ class WorldHeritage:
     area_hectares: float = 0.0
     criteria_txt: str = ''
     danger: int = 0  # 0: 正常, 1: 濒危
+    transboundary: int = 0  # 0: 非跨国, 1: 跨国
     secondary_dates: str = ''
     date_end: Optional[int] = None  # 除名或移出濒危列表的年份
     danger_list: str = ''
@@ -40,7 +40,7 @@ class WorldHeritage:
     @property
     def is_transboundary(self) -> bool:
         """是否跨国遗产"""
-        return ',' in self.country_zh or (',' in self.country_en and not self.country_zh)
+        return self.transboundary == 1
 
     @property
     def category_name(self) -> str:
@@ -65,6 +65,7 @@ class WorldHeritage:
             'area_hectares': self.area_hectares,
             'criteria_txt': self.criteria_txt,
             'danger': self.danger,
+            'transboundary': self.transboundary,
             'secondary_dates': self.secondary_dates,
             'date_end': self.date_end,
             'danger_list': self.danger_list,
@@ -88,6 +89,7 @@ class WorldHeritage:
             area_hectares=data.get('area_hectares', 0.0),
             criteria_txt=data.get('criteria_txt', ''),
             danger=data.get('danger', 0),
+            transboundary=data.get('transboundary', 0),
             secondary_dates=data.get('secondary_dates', ''),
             date_end=data.get('date_end'),
             danger_list=data.get('danger_list', ''),

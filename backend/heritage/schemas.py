@@ -2,7 +2,6 @@
 接口交互模型 - Pydantic定义
 用于前后端数据传输，定义请求/响应格式
 """
-from datetime import date
 from typing import Any, Dict, List, Optional
 
 from pydantic import BaseModel, Field
@@ -98,6 +97,13 @@ class VisitResponse(BaseModel):
     heritage: Optional[SiteResponse] = None
 
 
+class VisitDeleteResponse(BaseModel):
+    """删除访问记录响应"""
+    success: bool = True
+    unique_number: int
+    visit_date: None = None
+
+
 # ========== 统计相关Schema ==========
 
 class StatsResponse(BaseModel):
@@ -109,6 +115,26 @@ class StatsResponse(BaseModel):
 class HealthResponse(BaseModel):
     """健康检查响应"""
     status: str
+
+
+# ========== 管理端响应Schema ==========
+
+class CacheClearResponse(BaseModel):
+    """清除缓存响应"""
+    success: bool = True
+    message: str = "Cache cleared"
+
+
+class DataRefreshResponse(BaseModel):
+    """刷新数据响应"""
+    success: bool = True
+    message: str = "Data refreshed"
+
+
+class ErrorResponse(BaseModel):
+    """错误响应"""
+    success: bool = False
+    error: str
 
 
 # ========== 导入相关Schema ==========

@@ -1,13 +1,13 @@
 """数据库包"""
 from .base import BaseHeritageDB, BaseVisitDB
 from .sqlite_db import SQLiteHeritageDB, SQLiteVisitDB
-from .subabase_db import SubBaseHeritageDB, SubBaseVisitDB
+from .supabase_db import SupabaseHeritageDB, SupabaseVisitDB
 
 __all__ = [
     'BaseHeritageDB',
     'BaseVisitDB',
     'SQLiteHeritageDB',
     'SQLiteVisitDB',
-    'SubBaseHeritageDB',
-    'SubBaseVisitDB',
+    'SupabaseHeritageDB',
+    'SupabaseVisitDB',
 ]

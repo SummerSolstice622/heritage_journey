@@ -3,7 +3,7 @@
 定义统一接口，所有数据库实现类需继承
 """
 from abc import ABC, abstractmethod
-from typing import Any, Dict, List, Optional
+from typing import Any, Dict, List
 
 from ..models import WorldHeritage
 

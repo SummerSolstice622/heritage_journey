@@ -1,0 +1,76 @@
+{
+  "indices": [
+    {
+      "name": "标普信息科技",
+      "keywords": ["标普信息科技", "sp500 information", "sp500 info", "标普科技"]
+    },
+    {
+      "name": "标普消费",
+      "keywords": ["标普消费", "sp500 consumption", "sp500 consumer"]
+    },
+    {
+      "name": "标普生物科技",
+      "keywords": ["标普生物", "sp500 bio", "sp bio"]
+    },
+    {
+      "name": "标普500",
+      "keywords": ["标普500", "sp500", "s&p500", "sp 500", "s&p 500"]
+    },
+    {
+      "name": "道琼斯",
+      "keywords": ["道琼斯", "dow jones", "道指"]
+    },
+    {
+      "name": "恒生科技",
+      "keywords": ["恒生科技", "hsi tech", "hstech"]
+    },
+    {
+      "name": "恒生指数",
+      "keywords": ["恒生指数", "恒生", "hsi"]
+    },
+    {
+      "name": "纳斯达克科技",
+      "keywords": ["纳斯达克科技", "nasdaq tech", "纳指科技"]
+    },
+    {
+      "name": "纳斯达克100",
+      "keywords": ["纳斯达克100", "nasdaq100", "nasdaq 100", "纳指100"]
+    },
+    {
+      "name": "美国50",
+      "keywords": ["美国50", "msci usa 50", "msci us50", "msusa50", "msci美国50"]
+    },
+    {
+      "name": "中证红利",
+      "keywords": ["中证红利"]
+    },
+    {
+      "name": "中证1000",
+      "keywords": ["中证1000", "csi1000"]
+    },
+    {
+      "name": "中证500",
+      "keywords": ["中证500", "csi500"]
+    },
+    {
+      "name": "沪深300价值",
+      "keywords": ["沪深300价值", "300价值", "hs300价值"]
+    },
+    {
+      "name": "沪深300",
+      "keywords": ["沪深300", "沪深三百", "hs300", "csi300"]
+    },
+    {
+      "name": "创业板指",
+      "keywords": ["创业板", "创业板指", "cyb", "gem"]
+    },
+    {
+      "name": "科创50",
+      "keywords": ["科创50", "科创板50", "kc50", "star50"]
+    },
+    {
+      "name": "红利低波",
+      "keywords": ["红利低波", "低波红利"]
+    }
+  ]
+}
