@@ -50,10 +50,12 @@ export function useFilters(onFilterChange) {
     if (filters.country) params.country = filters.country
     if (filters.date_inscribed) params.date_inscribed = filters.date_inscribed
     if (filters.search) params.search = filters.search
-    if (filters.visited_only) params.visited = 'true'
     if (filters.visit_year) params.visit_year = filters.visit_year
-    if (filters.transboundary) params.transboundary = 'true'
-    if (filters.danger) params.danger = 'true'
+    
+    // Boolean 参数 - 只有为 true 时才传递
+    if (filters.visited_only) params.visited = true
+    if (filters.transboundary) params.transboundary = true
+    if (filters.danger) params.danger = true
 
     fetchCountries(params)
     fetchCategories(params)

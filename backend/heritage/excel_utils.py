@@ -2,9 +2,11 @@
 工具层 - Excel解析工具
 职责：封装通用工具函数，解耦业务逻辑
 """
-from typing import Any, Dict, List, Optional, Tuple
+# pyright: reportAttributeAccessIssue=false
+from typing import Any, Dict, List, Tuple
 
-import openpyxl  # type: ignore
+import openpyxl
+from openpyxl.worksheet.worksheet import Worksheet
 
 from ..heritage.models import WorldHeritage
 
@@ -31,6 +33,7 @@ COLUMN_MAP = {
     'area_hectares': 'area_hectares',
     'criteria_txt': 'criteria_txt',
     'danger': 'danger',
+    'transboundary': 'transboundary',
     'secondary_dates': 'secondary_dates',
     'date_end': 'date_end',
     'danger_list': 'danger_list',
@@ -67,7 +70,7 @@ def parse_heritage_excel(excel_path: str) -> ExcelParseResult:
     """
     try:
         wb = openpyxl.load_workbook(excel_path)
-        ws = wb.active
+        ws: Worksheet | None = wb.active
     except Exception as e:
         return ExcelParseResult(
             is_valid=False,
@@ -77,11 +80,22 @@ def parse_heritage_excel(excel_path: str) -> ExcelParseResult:
             errors=[f'无法打开文件: {str(e)}']
         )
 
+    if ws is None:
+        return ExcelParseResult(
+            is_valid=False,
+            missing_columns=[],
+            total_rows=0,
+            valid_heritages=[],
+            errors=['Excel文件没有活动工作表']
+        )
+
     # 读取表头
-    headers = {}
-    for col_idx, cell in enumerate(ws[1], 1):
-        if cell.value:
-            headers[str(cell.value)] = col_idx
+    headers: Dict[str, int] = {}
+    first_row = ws[1]
+    if first_row is not None:
+        for col_idx, cell in enumerate(first_row, 1):
+            if cell.value:
+                headers[str(cell.value)] = col_idx
 
     # 验证必需列
     missing = [col for col in REQUIRED_COLUMNS if col not in headers]
@@ -95,15 +109,15 @@ def parse_heritage_excel(excel_path: str) -> ExcelParseResult:
         )
 
     # 解析数据
-    valid_heritages = []
-    errors = []
+    valid_heritages: List[WorldHeritage] = []
+    errors: List[str] = []
     total_rows = 0
 
-    for row_idx, row in enumerate(ws.iter_rows(values_only=True), 1):
-        if row_idx == 1:
-            continue  # 跳过表头行
-
-        unique_number = row[headers['unique_number'] - 1]
+    for row_idx, row in enumerate(ws.iter_rows(min_row=2, values_only=True), 2):
+        if row is None:
+            continue
+            
+        unique_number = row[headers['unique_number'] - 1] if headers['unique_number'] - 1 < len(row) else None
         if not unique_number:
             continue  # 跳过空行
 
@@ -133,12 +147,15 @@ def _row_to_heritage(row: Tuple, headers: Dict[str, int]) -> WorldHeritage:
         if excel_col in headers:
             value = row[headers[excel_col] - 1]
             # 类型转换
-            if db_field == 'danger':
+            if db_field in ('danger', 'transboundary'):
                 value = int(value) if value else 0
             elif db_field == 'date_end':
                 value = int(value) if value else None
             elif db_field in ('date_inscribed', 'longitude', 'latitude', 'area_hectares'):
-                value = float(value) if value else (0 if db_field not in ('date_inscribed',) else 0)
+                try:
+                    value = float(value) if value else 0.0
+                except (ValueError, TypeError):
+                    value = 0.0
             site_data[db_field] = value
 
     return WorldHeritage.from_dict(site_data)
@@ -215,12 +232,14 @@ def export_heritage_to_xlsx(heritages: List[WorldHeritage], visit_dates: Dict[in
         visit_dates: 访问日期字典 {unique_number: visit_date}
         output_path: 输出文件路径
     """
-    from openpyxl.styles import (Alignment, Border, Font,  # type: ignore
-                                 PatternFill, Side)
-    from openpyxl.utils import get_column_letter  # type: ignore
+    from openpyxl.styles import Alignment, Border, Font, PatternFill, Side
+    from openpyxl.utils import get_column_letter
 
-    wb = openpyxl.Workbook()  # type: ignore
-    ws = wb.active  # type: ignore
+    wb = openpyxl.Workbook()
+    ws: Worksheet | None = wb.active
+    if ws is None:
+        raise ValueError("无法创建工作表")
+    
     ws.title = "World Heritage Sites"
 
     # 按列入年份从早到晚排序

@@ -3,18 +3,11 @@ import axios from 'axios'
 
 const API_BASE = '/fund'
 
-// 指数到基金类型的映射 - 某些指数只有特定类型的基金
-const INDEX_TO_FUND_TYPES = {
-  'MSUSA50': ['场内'],  // 美国50只有场内ETF
-}
-
-// 默认的基金类型选项
-const DEFAULT_FUND_TYPES = ['场内', '场外', 'LOF']
-
 export function useFunds() {
   const funds = ref([])
   const loading = ref(false)
   const error = ref(null)
+  const currentPageType = ref('exchange')  // 保存当前页面类型
 
   const pagination = ref({
     page: 1,
@@ -25,12 +18,13 @@ export function useFunds() {
 
   const stats = ref(null)
 
-  // 筛选条件
+  // 筛选条件 - 指数多选，其他单选
   const filters = reactive({
-    indexCodes: ['NASDAQ100'],      // 指数代码列表 (多选) - 默认选中纳斯达克100
-    fundTypes: ['场外'],       // 基金类型列表 (多选) - 默认场外
-    categories: ['A'],      // 份额类别列表 (多选) - 默认A类
-    currencies: ['人民币'],  // 份额货币列表 (多选) - 默认人民币
+    indexNames: ['纳斯达克100'],  // 指数名称列表 (多选) - 默认选中纳斯达克100
+    fundType: '场外',          // 基金类型 (单选) - 默认场外
+    category: 'A',             // 份额类别 (单选) - 默认A类
+    currency: '人民币',        // 份额货币 (单选) - 默认人民币
+    isFeeder: '',              // 是否联接基金 (''=全部, 'true'=仅联接, 'false'=排除联接)
     search: '',
     sortBy: 'name',
     sortOrder: 'asc',
@@ -38,7 +32,14 @@ export function useFunds() {
 
   const currentPage = ref(1)
 
-  const fetchFunds = async () => {
+  // pageType: 'exchange' = 场内, 'otc' = 场外（含LOF）
+  const fetchFunds = async (pageType = null) => {
+    // 使用传入的 pageType 或保存的 currentPageType
+    const type = pageType || currentPageType.value
+    if (pageType) {
+      currentPageType.value = pageType
+    }
+    
     loading.value = true
     error.value = null
 
@@ -50,19 +51,35 @@ export function useFunds() {
         sort_order: filters.sortOrder
       })
 
-      // 多选用逗号分隔
-      if (filters.indexCodes.length > 0) {
-        params.append('index_codes', filters.indexCodes.join(','))
+      // 指数名称多选用逗号分隔
+      if (filters.indexNames.length > 0) {
+        params.append('index_names', filters.indexNames.join(','))
       }
-      if (filters.fundTypes.length > 0) {
-        params.append('fund_types', filters.fundTypes.join(','))
+      
+      // 根据页面类型处理基金类型筛选
+      if (type === 'exchange') {
+        // 场内基金：只有场内
+        params.append('fund_type', '场内')
+      } else {
+        // 场外基金（含LOF）：传 LOF,场外 或用户选择
+        if (filters.fundType) {
+          params.append('fund_type', filters.fundType)
+        } else {
+          params.append('fund_type', 'LOF,场外')  // 默认包含 LOF 和场外
+        }
+        // 场外才传类别和货币
+        if (filters.category) {
+          params.append('category', filters.category)
+        }
+        if (filters.currency) {
+          params.append('currency', filters.currency)
+        }
+        // 联接基金筛选
+        if (filters.isFeeder) {
+          params.append('is_feeder', filters.isFeeder)
+        }
       }
-      if (filters.categories.length > 0) {
-        params.append('categories', filters.categories.join(','))
-      }
-      if (filters.currencies.length > 0) {
-        params.append('currencies', filters.currencies.join(','))
-      }
+      
       if (filters.search) {
         params.append('search', filters.search)
       }
@@ -84,16 +101,29 @@ export function useFunds() {
     }
   }
 
-  const resetAndFetch = () => {
-    filters.indexCodes = ['NASDAQ100']  // 默认选中纳斯达克100
-    filters.fundTypes = ['场外']  // 默认场外
-    filters.categories = ['A']  // 默认A类
-    filters.currencies = ['人民币']  // 默认人民币
+  const resetAndFetch = (pageType = 'exchange') => {
+    currentPageType.value = pageType
+    filters.indexNames = ['纳斯达克100']  // 默认选中纳斯达克100
+    
+    if (pageType === 'exchange') {
+      // 场内基金
+      filters.fundType = '场内'
+      filters.category = ''
+      filters.currency = ''
+      filters.isFeeder = ''
+    } else {
+      // 场外基金（含LOF）
+      filters.fundType = ''  // 允许选择 LOF 或场外
+      filters.category = 'A'
+      filters.currency = '人民币'
+      filters.isFeeder = ''
+    }
+    
     filters.search = ''
     filters.sortBy = 'name'
     filters.sortOrder = 'asc'
     currentPage.value = 1
-    fetchFunds()
+    fetchFunds(pageType)
   }
 
   // 监听分页变化
@@ -103,7 +133,7 @@ export function useFunds() {
       currentPage.value = pagination.value.pages
       return
     }
-    // 如果页码有效且有变化，才请求
+    // 如果页码有效且有变化，才请求（使用保存的 pageType）
     if (newPage !== oldPage) {
       fetchFunds()
     }
@@ -117,6 +147,7 @@ export function useFunds() {
     stats,
     filters,
     currentPage,
+    currentPageType,
     fetchFunds,
     resetAndFetch
   }

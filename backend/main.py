@@ -1,7 +1,6 @@
 """
 FastAPI 后端 API - 世界遗产列表展示 + 基金净值
 """
-import asyncio
 from contextlib import asynccontextmanager
 
 from fastapi import FastAPI
@@ -44,9 +43,11 @@ app.add_middleware(
 
 # 引入路由
 from .router import fund_router, heritage_router
+from .router.llm_router import router as llm_router
 
 app.include_router(heritage_router)
 app.include_router(fund_router)
+app.include_router(llm_router)
 
 
 # ========== 基础端点 ==========

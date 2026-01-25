@@ -2,11 +2,13 @@
 基金数据构建器
 将 API 返回的原始数据转换为 Fund 对象
 """
+import json
 import re
 from datetime import datetime
-from typing import Any, Dict, List
+from typing import List
 
-from .models import INDEX_NAME_MAP, Fund, NetWorth
+from .models import Fund, NetWorth
+from .index_config import detect_index_name
 
 
 class FundBasicBuilder:
@@ -44,7 +46,7 @@ class FundBasicBuilder:
         type_lower = self.fund.type_.lower()
 
         # 1. 是否 QDII - 检查 name 和 type_ 字段
-        self.fund.is_qdii = "qdii" in type_lower or "qdii" in name_lower
+        self.fund.is_qdii = "qdii" in type_lower or "qdii" in name_lower or "海外" in type_lower
 
         # 2. 基金类型（场内/场外/LOF/其他）
         if "联接" in name or "link" in name_lower:
@@ -102,112 +104,11 @@ class FundBasicBuilder:
         else:
             self.fund.currency = "人民币"  # 默认人民币
 
-        # 6. 跟踪指数
-        self._detect_tracking_index()
-
-    def _detect_tracking_index(self):
-        """检测跟踪指数"""
-        name = self.fund.name
-        name_lower = name.lower()
-
-        # 检测标普信息科技 (必须在检测标普500之前)
-        if any(kw in name_lower for kw in ["标普信息科技", "sp500 information", "sp500 info"]):
-            self.fund.tracking_index = "SPINFO"
-            self.fund.index_code = "SPINFO"
-            self.fund.index_name = "标普信息科技"
-            return
-
-        # 检测标普消费
-        if any(kw in name_lower for kw in ["标普消费", "sp500 consumption", "sp500 consumer"]):
-            self.fund.tracking_index = "SPCONS"
-            self.fund.index_code = "SPCONS"
-            self.fund.index_name = "标普消费"
-            return
-
-        # 检测标普生物科技
-        if "生物" in name or "bio" in name_lower:
-            if "标普" in name or "sp" in name_lower:
-                self.fund.tracking_index = "SP500BIO"
-                self.fund.index_code = "SP500BIO"
-                self.fund.index_name = "标普生物科技"
-                return
-
-        # 检测标普500
-        if any(keyword in name_lower for keyword in ["标普", "sp500", "s&p500", "sp 500"]):
-            if "500" in name:
-                self.fund.tracking_index = "SP500"
-                self.fund.index_code = "SP500"
-                self.fund.index_name = "标普500"
-            else:
-                self.fund.tracking_index = "SP500"
-                self.fund.index_code = "SP500"
-                self.fund.index_name = "标普500"
-            return
-
-        # 检测道琼斯
-        if "道琼斯" in name or "dow jones" in name_lower or "dj" in name_lower:
-            self.fund.tracking_index = "DJ"
-            self.fund.index_code = "DJ"
-            self.fund.index_name = "道琼斯"
-            return
-
-        # 检测恒生科技 (必须在检测恒生之前)
-        if "恒生科技" in name or "hsi tech" in name_lower:
-            self.fund.tracking_index = "HSTECH"
-            self.fund.index_code = "HSTECH"
-            self.fund.index_name = "恒生科技"
-            return
-
-        # 检测恒生
-        if "恒生" in name or "hsi" in name_lower:
-            self.fund.tracking_index = "HSI"
-            self.fund.index_code = "HSI"
-            self.fund.index_name = "恒生指数"
-            return
-
-        # 检测纳斯达克科技 (必须在检测纳斯达克100之前)
-        if "纳斯达克科技" in name or "nasdaq tech" in name_lower:
-            self.fund.tracking_index = "NASDAQ50"
-            self.fund.index_code = "NASDAQ50"
-            self.fund.index_name = "纳斯达克科技"
-            return
-
-        # 检测纳斯达克
-        if "纳斯达克" in name or "nasdaq" in name_lower:
-            # 进一步判断是纳斯达克100还是其他
-            if "100" in name:
-                self.fund.tracking_index = "NASDAQ100"
-                self.fund.index_code = "NASDAQ100"
-                self.fund.index_name = "纳斯达克100"
-            else:
-                self.fund.tracking_index = "Other"
-                self.fund.index_code = "IXIC"
-                self.fund.index_name = "纳斯达克综合指数"
-            return
-
-        # 检测美国50 (MSCI USA 50)
-        if any(kw in name_lower for kw in ["美国50", "msci usa 50", "msci us50", "msusa50", "msci美国50"]):
-            self.fund.tracking_index = "MSUSA50"
-            self.fund.index_code = "MSUSA50"
-            self.fund.index_name = "美国50"
-            return
-
-        # 检测中证
-        if "中证" in name:
-            if "500" in name:
-                self.fund.tracking_index = "000905"
-                self.fund.index_code = "000905"
-                self.fund.index_name = "中证500"
-            elif "300" in name:
-                self.fund.tracking_index = "000300"
-                self.fund.index_code = "000300"
-                self.fund.index_name = "沪深300"
-            else:
-                self.fund.tracking_index = "Other"
-            return
-
-        # 默认为 Other
-        self.fund.tracking_index = "Other"
+        # 6. 跟踪指数（从配置文件匹配）
+        self.fund.index_name = detect_index_name(name)
+        
+        # 7. 是否联接基金
+        self.fund.is_feeder = "联接" in name or "link" in name_lower
 
     def build(self) -> Fund:
         """返回构建好的 Fund 对象"""
@@ -349,7 +250,3 @@ class NetWorthBuilder:
             NetWorth 列表
         """
         return [NetWorthBuilder.from_api_item(item) for item in data]
-
-
-# 导入需要的模块
-import json

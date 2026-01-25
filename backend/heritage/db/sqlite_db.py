@@ -3,7 +3,7 @@ SQLite数据库实现
 """
 import os
 import sqlite3
-from typing import Any, Dict, List, Optional
+from typing import Any, Dict, List
 
 from ..models import WorldHeritage
 from .base import BaseHeritageDB, BaseVisitDB
@@ -41,6 +41,7 @@ class SQLiteHeritageDB(BaseHeritageDB):
             area_hectares=row['area_hectares'] if 'area_hectares' in row.keys() else 0.0,
             criteria_txt=row['criteria_txt'] if 'criteria_txt' in row.keys() else '',
             danger=row['danger'] if 'danger' in row.keys() else 0,
+            transboundary=row['transboundary'] if 'transboundary' in row.keys() else 0,
             secondary_dates=row['secondary_dates'] if 'secondary_dates' in row.keys() else '',
             date_end=row['date_end'] if 'date_end' in row.keys() else None,
             danger_list=row['danger_list'] if 'danger_list' in row.keys() else '',
@@ -63,15 +64,15 @@ class SQLiteHeritageDB(BaseHeritageDB):
                         unique_number, name_en, name_zh, short_description_en,
                         short_description_zh, country_en, country_zh, category,
                         date_inscribed, longitude, latitude, area_hectares,
-                        criteria_txt, danger, secondary_dates, date_end, danger_list
-                    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                        criteria_txt, danger, transboundary, secondary_dates, date_end, danger_list
+                    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                 ''', (
                     heritage.unique_number, heritage.name_en, heritage.name_zh,
                     heritage.short_description_en, heritage.short_description_zh,
                     heritage.country_en, heritage.country_zh, heritage.category,
                     heritage.date_inscribed, heritage.longitude, heritage.latitude,
                     heritage.area_hectares, heritage.criteria_txt, heritage.danger,
-                    heritage.secondary_dates, heritage.date_end, heritage.danger_list
+                    heritage.transboundary, heritage.secondary_dates, heritage.date_end, heritage.danger_list
                 ))
             conn.commit()
 
@@ -85,7 +86,7 @@ class SQLiteHeritageDB(BaseHeritageDB):
                     short_description_zh = ?, country_en = ?, country_zh = ?,
                     category = ?, date_inscribed = ?, longitude = ?,
                     latitude = ?, area_hectares = ?, criteria_txt = ?,
-                    danger = ?, secondary_dates = ?, date_end = ?, danger_list = ?
+                    danger = ?, transboundary = ?, secondary_dates = ?, date_end = ?, danger_list = ?
                 WHERE unique_number = ?
             ''', (
                 heritage.name_en, heritage.name_zh,
@@ -93,7 +94,7 @@ class SQLiteHeritageDB(BaseHeritageDB):
                 heritage.country_en, heritage.country_zh, heritage.category,
                 heritage.date_inscribed, heritage.longitude, heritage.latitude,
                 heritage.area_hectares, heritage.criteria_txt, heritage.danger,
-                heritage.secondary_dates, heritage.date_end, heritage.danger_list,
+                heritage.transboundary, heritage.secondary_dates, heritage.date_end, heritage.danger_list,
                 heritage.unique_number
             ))
             conn.commit()

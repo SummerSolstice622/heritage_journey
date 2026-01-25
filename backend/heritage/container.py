@@ -6,7 +6,7 @@ import os
 
 from .cache import HeritageCache, VisitCache
 from .db.sqlite_db import SQLiteHeritageDB, SQLiteVisitDB
-from .db.subabase_db import SubBaseHeritageDB, SubBaseVisitDB
+from .db.supabase_db import SupabaseHeritageDB, SupabaseVisitDB
 from .manager import HeritageManager
 
 
@@ -26,8 +26,8 @@ class AppContainer:
 
         # 实例化数据库层
         if db_type == "supabase":
-            self.heritage_db = SubBaseHeritageDB()
-            self.visit_db = SubBaseVisitDB()
+            self.heritage_db = SupabaseHeritageDB()
+            self.visit_db = SupabaseVisitDB()
         else:
             self.heritage_db = SQLiteHeritageDB()
             self.visit_db = SQLiteVisitDB()

@@ -1,8 +1,8 @@
 """
-Subabase数据库实现
+Supabase数据库实现
 """
 import os
-from typing import Any, Dict, List, Optional
+from typing import Any, Dict, List
 
 try:
     from supabase import Client, create_client
@@ -16,8 +16,8 @@ from ..models import WorldHeritage
 from .base import BaseHeritageDB, BaseVisitDB
 
 
-class SubBaseHeritageDB(BaseHeritageDB):
-    """世界遗产Subabase数据库实现"""
+class SupabaseHeritageDB(BaseHeritageDB):
+    """世界遗产Supabase数据库实现"""
 
     def __init__(self):
         if not HAS_SUPABASE:
@@ -49,6 +49,7 @@ class SubBaseHeritageDB(BaseHeritageDB):
             area_hectares=row.get('area_hectares', 0.0),
             criteria_txt=row.get('criteria_txt', ''),
             danger=row.get('danger', 0),
+            transboundary=row.get('transboundary', 0),
             secondary_dates=row.get('secondary_dates', ''),
             date_end=row.get('date_end'),
             danger_list=row.get('danger_list', ''),
@@ -87,10 +88,12 @@ class SubBaseHeritageDB(BaseHeritageDB):
         return result.data is not None and len(result.data) > 0
 
 
-class SubBaseVisitDB(BaseVisitDB):
-    """访问记录Subabase数据库实现"""
+class SupabaseVisitDB(BaseVisitDB):
+    """访问记录Supabase数据库实现"""
 
     def __init__(self):
+        if not HAS_SUPABASE:
+            raise ImportError("supabase module not installed")
         self.client: Client = self._get_client()
 
     def _get_client(self) -> Client:

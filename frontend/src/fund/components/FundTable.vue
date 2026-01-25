@@ -20,8 +20,8 @@
         <template #default="{ row }">
           <div class="fund-name">
             <span>{{ row.name }}</span>
-            <el-tag v-if="row.fund_type" size="small" type="info">{{ row.fund_type }}</el-tag>
-            <el-tag v-if="row.currency" size="small" type="warning">{{ row.currency }}</el-tag>
+            <el-tag v-if="!hideFundType && row.fund_type" size="small" type="info">{{ row.fund_type }}</el-tag>
+            <el-tag v-if="!hideCurrency && row.currency" size="small" type="warning">{{ row.currency }}</el-tag>
           </div>
           <div v-if="row.index_name" class="fund-index">{{ row.index_name }}</div>
         </template>
@@ -37,8 +37,8 @@
         </template>
       </el-table-column>
 
-      <!-- 基金类别 -->
-      <el-table-column prop="category" label="类别" width="80" sortable="custom">
+      <!-- 基金类别（场外隐藏） -->
+      <el-table-column v-if="!hideCategory" prop="category" label="类别" width="80" sortable="custom">
         <template #default="{ row }">
           <el-tag size="small">{{ row.category }}</el-tag>
         </template>
@@ -53,6 +53,7 @@
 
       <!-- 近1年收益率 -->
       <el-table-column
+        prop="return_1y"
         label="近1年"
         width="100"
         sortable="custom"
@@ -67,6 +68,7 @@
 
       <!-- 近6月收益率 -->
       <el-table-column
+        prop="return_6m"
         label="近6月"
         width="100"
         sortable="custom"
@@ -81,6 +83,7 @@
 
       <!-- 近3月收益率 -->
       <el-table-column
+        prop="return_3m"
         label="近3月"
         width="100"
         sortable="custom"
@@ -95,6 +98,7 @@
 
       <!-- 近1月收益率 -->
       <el-table-column
+        prop="return_1m"
         label="近1月"
         width="100"
         sortable="custom"
@@ -104,6 +108,23 @@
           <span :class="getReturnClass(row.returns, '1M')">
             {{ formatReturn(row.returns, '1M') }}
           </span>
+        </template>
+      </el-table-column>
+
+      <!-- 自定义时间段收益率（动态列） -->
+      <el-table-column
+        v-if="periodReturnLabel"
+        prop="period_return"
+        :label="periodReturnLabel"
+        width="120"
+        sortable="custom"
+        :sort-method="(a, b) => sortPeriodReturn(a, b)"
+      >
+        <template #default="{ row }">
+          <span v-if="row.period_return !== undefined" :class="getPeriodReturnClass(row.period_return)">
+            {{ formatPeriodReturn(row.period_return) }}
+          </span>
+          <span v-else class="no-data">-</span>
         </template>
       </el-table-column>
 
@@ -127,7 +148,11 @@ export default {
     funds: { type: Array, default: () => [] },
     loading: { type: Boolean, default: false },
     sortBy: { type: String, default: 'name' },
-    sortOrder: { type: String, default: 'asc' }
+    sortOrder: { type: String, default: 'asc' },
+    hideFundType: { type: Boolean, default: false },
+    hideCategory: { type: Boolean, default: false },
+    hideCurrency: { type: Boolean, default: false },
+    periodReturnLabel: { type: String, default: '' }
   },
   emits: ['sort'],
   setup(props, { emit }) {
@@ -174,12 +199,34 @@ export default {
       emit('sort', sortBy, sortOrder)
     }
 
+    // 自定义时间段收益率格式化
+    const formatPeriodReturn = (value) => {
+      if (value === null || value === undefined) return '-'
+      return (value >= 0 ? '+' : '') + value.toFixed(2) + '%'
+    }
+
+    const getPeriodReturnClass = (value) => {
+      if (value === null || value === undefined) return ''
+      if (value > 0) return 'positive'
+      if (value < 0) return 'negative'
+      return ''
+    }
+
+    const sortPeriodReturn = (a, b) => {
+      const valueA = a.period_return ?? 0
+      const valueB = b.period_return ?? 0
+      return valueA - valueB
+    }
+
     return {
       formatNumber,
       formatReturn,
       getReturnClass,
       sortReturns,
-      handleSortChange
+      handleSortChange,
+      formatPeriodReturn,
+      getPeriodReturnClass,
+      sortPeriodReturn
     }
   }
 }
@@ -188,6 +235,11 @@ export default {
 <style scoped>
 .fund-table {
   margin-bottom: 20px;
+  overflow-x: auto;
+}
+
+.fund-table :deep(.el-table) {
+  min-width: 100%;
 }
 
 .fund-code {

@@ -47,8 +47,9 @@ class Fund:
     fund_type: str = "其他"              # 场内/场外/LOF/其他
     product_type: str = ""               # 指数型/股票型
     share_class: str = ""                # 份额类别 (A/C/E/I)
-    tracking_index: str = ""             # 跟踪指数
+    index_name: str = ""                 # 跟踪指数名称
     currency: str = "人民币"              # 份额货币 (人民币/美元)
+    is_feeder: bool = False              # 是否联接基金（名称包含"联接"）
 
     # === 详情信息（从第二个接口获取）===
     fund_rate: Optional[float] = None    # 基金费率
@@ -62,10 +63,6 @@ class Fund:
     # === 净值列表 ===
     net_worths: List[NetWorth] = field(default_factory=list)
 
-    # === 辅助字段（前端展示用）===
-    index_code: str = ""                 # 指数代码
-    index_name: str = ""                 # 指数名称
-
     # === 缓存字段 ===
     _cache_time: Optional[datetime] = None
 
@@ -75,10 +72,10 @@ class Fund:
             "code": self.code,
             "name": self.name,
             "fund_type": self.fund_type,
-            "index_code": self.index_code,
             "index_name": self.index_name,
             "category": self.share_class,
             "currency": self.currency,
+            "is_feeder": self.is_feeder,
             "fund_rate": self.fund_rate,
             "last_nav": self.last_nav,
             "last_nav_date": self.last_nav_date,
@@ -102,16 +99,26 @@ class Fund:
 
 # 指数选项 - 前端写死
 INDEX_OPTIONS = [
-    {"code": "NASDAQ100", "name": "纳斯达克100"},
-    {"code": "MSUSA50", "name": "美国50"},
-    {"code": "NASDAQ50", "name": "纳斯达克科技"},
-    {"code": "SP500", "name": "标普500"},
-    {"code": "SPINFO", "name": "标普信息科技"},
-    {"code": "SPCONS", "name": "标普消费"},
-    {"code": "SP500BIO", "name": "标普生物科技"},
-    {"code": "HSI", "name": "恒生指数"},
-    {"code": "HSTECH", "name": "恒生科技"},
-    {"code": "DJ", "name": "道琼斯"},
+    # 国际指数（name 与 index_config.json 保持一致）
+    {"code": "纳斯达克100", "name": "纳斯达克100"},
+    {"code": "美国50", "name": "美国50"},
+    {"code": "纳斯达克科技", "name": "纳斯达克科技"},
+    {"code": "标普500", "name": "标普500"},
+    {"code": "标普信息科技", "name": "标普信息科技"},
+    {"code": "标普消费", "name": "标普消费"},
+    {"code": "标普生物科技", "name": "标普生物科技"},
+    {"code": "恒生指数", "name": "恒生指数"},
+    {"code": "恒生科技", "name": "恒生科技"},
+    {"code": "道琼斯", "name": "道琼斯"},
+    # 国内指数
+    {"code": "沪深300", "name": "沪深300"},
+    {"code": "中证500", "name": "中证500"},
+    {"code": "中证1000", "name": "中证1000"},
+    {"code": "创业板指", "name": "创业板指"},
+    {"code": "科创50", "name": "科创50"},
+    {"code": "红利低波", "name": "红利低波"},
+    {"code": "中证红利", "name": "中证红利"},
+    {"code": "沪深300价值", "name": "沪深300价值"},
 ]
 
 # 基金类型选项 - 多选

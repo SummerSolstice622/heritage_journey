@@ -1,7 +1,11 @@
 <template>
   <div class="heritage-page">
     <!-- 顶部导航 -->
-    <AppHeader :stats="stats" @open-import="showImportDialog = true" />
+    <AppHeader 
+      :stats="stats" 
+      @open-import="showImportDialog = true" 
+      @open-settings="showSettingsDialog = true"
+    />
 
     <!-- 主要内容 -->
     <main class="page-main">
@@ -29,9 +33,10 @@
 
         <!-- 遗产列表 / 地图 -->
         <SiteView
-          :sites="sites"
+          :sites="viewMode === 'map' ? allSites : sites"
           :loading="loading"
           :view-mode="viewMode"
+          :description-lines="displaySettings.descriptionLines"
           @toggle-visit="toggleVisit"
         />
 
@@ -63,22 +68,29 @@
       @imported="onImportComplete"
     />
 
+    <!-- 设置弹窗 -->
+    <SettingsDialog
+      v-model="showSettingsDialog"
+      @settings-change="onSettingsChange"
+    />
+
     <!-- 底部 -->
     <AppFooter />
   </div>
 </template>
 
 <script>
-import { ref, onMounted } from 'vue'
+import { ref, reactive, onMounted } from 'vue'
 import AppHeader from './components/AppHeader.vue'
 import AppFooter from './components/AppFooter.vue'
-import FilterBar from './components/FilterBar.vue'
-import ResultBar from './components/ResultBar.vue'
+import FilterBar from './components/common/FilterBar.vue'
+import ResultBar from './components/common/ResultBar.vue'
 import SiteView from './components/SiteView.vue'
-import PaginationBar from './components/PaginationBar.vue'
-import DatePickerDialog from './components/DatePickerDialog.vue'
-import UnvisitConfirmDialog from './components/UnvisitConfirmDialog.vue'
-import ImportDialog from './components/ImportDialog.vue'
+import PaginationBar from './components/common/PaginationBar.vue'
+import DatePickerDialog from './components/dialogs/DatePickerDialog.vue'
+import UnvisitConfirmDialog from './components/dialogs/UnvisitConfirmDialog.vue'
+import ImportDialog from './components/dialogs/ImportDialog.vue'
+import SettingsDialog, { getDisplaySettings } from './components/dialogs/SettingsDialog.vue'
 
 import { useSites } from './composables/useSites'
 import { useFilters } from './composables/useFilters'
@@ -97,15 +109,51 @@ export default {
     PaginationBar,
     DatePickerDialog,
     UnvisitConfirmDialog,
-    ImportDialog
+    ImportDialog,
+    SettingsDialog
   },
   setup() {
     const viewMode = ref('list')
     const showImportDialog = ref(false)
+    const showSettingsDialog = ref(false)
+    
+    // 显示设置
+    const displaySettings = reactive(getDisplaySettings())
 
-    // Composables
-    const { sites, loading, pagination, byCategory, filters, currentPage, fetchSites, resetAndFetch } = useSites()
-    const { countries, categories, years, visitYears, fetchFilterOptions, handleFilterChange, handleReset } = useFilters(resetAndFetch)
+    // Composables - 传入初始 pageSize
+    const { sites, loading, pagination, byCategory, filters, currentPage, fetchSites, resetAndFetch, setFilters, setPageSize, allSites, fetchAllSites } = useSites(displaySettings.pageSize)
+    const { countries, categories, years, visitYears, fetchFilterOptions, handleFilterChange: onFilterChange, handleReset: onFilterReset } = useFilters((newFilters) => {
+      // 当过滤器变化时，更新 filters 并重新获取
+      setFilters(newFilters)
+      // 如果当前是地图模式，也需要重新获取地图数据
+      if (viewMode.value === 'map') {
+        fetchAllSites()
+      }
+    })
+    
+    // 包装 handleFilterChange 和 handleReset
+    const handleFilterChange = (newFilters) => {
+      onFilterChange(newFilters)
+    }
+    
+    const handleReset = () => {
+      // 重置 filters 为默认值
+      Object.assign(filters, {
+        country: '',
+        category: '',
+        date_inscribed: '',
+        visit_year: '',
+        search: '',
+        visited_only: false,
+        transboundary: false,
+        danger: false
+      })
+      onFilterReset()
+      // 如果当前是地图模式，也需要重新获取地图数据
+      if (viewMode.value === 'map') {
+        fetchAllSites()
+      }
+    }
     const { stats, fetchStats } = useStats()
     const { exportSites: doExport } = useExport()
     const {
@@ -126,12 +174,25 @@ export default {
     // 切换视图
     const switchView = (mode) => {
       viewMode.value = mode
+      // 地图模式下获取所有数据
+      if (mode === 'map') {
+        fetchAllSites()
+      }
     }
 
     // 导入完成
     const onImportComplete = () => {
       fetchSites()
       fetchStats()
+    }
+
+    // 设置变更
+    const onSettingsChange = (newSettings) => {
+      Object.assign(displaySettings, newSettings)
+      if (newSettings.pageSize) {
+        setPageSize(newSettings.pageSize)
+        fetchSites()
+      }
     }
 
     // 初始化
@@ -144,11 +205,14 @@ export default {
     return {
       // 共享状态
       sites, loading, pagination, byCategory, filters, currentPage,
+      allSites,
       countries, categories, years, visitYears,
       stats,
       viewMode,
       showDatePicker, showUnvisitConfirm, selectedSite,
       showImportDialog,
+      showSettingsDialog,
+      displaySettings,
       // 方法
       handleFilterChange,
       handleReset,
@@ -158,7 +222,8 @@ export default {
       confirmVisit,
       confirmUnvisit,
       switchView,
-      onImportComplete
+      onImportComplete,
+      onSettingsChange
     }
   }
 }

@@ -1,8 +1,6 @@
 """
 基金模块依赖注入容器
 """
-import asyncio
-from typing import Optional
 
 
 class FundContainer:
@@ -22,9 +20,8 @@ class FundContainer:
 
     async def close(self):
         """异步关闭容器"""
-        from .manager import close_manager
         if self._manager:
-            await close_manager()
+            # 暂时没有需要清理的资源
             self._manager = None
             self._initialized = False
 

@@ -1,190 +1,146 @@
-# 世界遗产浏览器 🌍
+# 生活记录 (Life Tracker)
 
-一个快速搭建的 Vue3 前端 + Python Flask 后端的世界遗产展示网站。
+一个集成了**世界遗产浏览器**和**基金净值查询**功能的个人生活记录工具。
 
-## 功能特性
+## ✨ 功能特性
 
-✨ **核心功能**
-- 📱 展示 1248 处世界遗产完整列表
-- 🔍 按国家过滤和关键词搜索
-- ✓ 勾选"已到访"并自动保存
-- 📊 实时统计已到访数量
-- 🌐 多语言支持（中英对照）
+### 🏛️ 世界遗产浏览器
+- 浏览全球 1,200+ 处世界遗产
+- 支持按国家、类别、年份等多维度筛选
+- 标记已到访的遗产，记录访问日期
+- 国家统计视图，查看各国遗产分布
+- **🤖 AI 助手**：点击"了解更多"获取遗产详细介绍、交通信息等
 
-## 技术栈
+### 📈 基金净值查询
+- 场内基金（ETF）净值查询
+- 场外基金（含 LOF）净值查询
+- 支持多指数筛选：纳斯达克100、标普500、沪深300、中证500 等
+- 收益率排序：近1月、3月、6月、1年
+- 自定义时间段收益率计算
+- 导出 Excel 功能
+
+## 🚀 快速开始
+
+### 环境要求
+- Python 3.10+
+- Node.js 18+
+- pnpm（推荐）或 npm
+
+### 安装
+
+```bash
+# 克隆项目
+git clone https://github.com/your-repo/life_tracker.git
+cd life_tracker
+
+# 一键安装（推荐）
+./setup.sh
+
+# 或手动安装
+# 后端
+cd backend
+python -m venv venv
+source venv/bin/activate
+pip install -r requirements.txt
+
+# 前端
+cd ../frontend
+pnpm install
+```
+
+### 配置
+
+创建 `.env` 文件：
+
+```env
+# 数据库配置
+DB_TYPE=sqlite
+DB_PATH=./life_track.db
+
+# LLM 配置（可选，用于 AI 助手功能）
+LLM_MODEL_NAME=MiniMax-M2.1
+LLM_API_KEY=your-api-key
+```
+
+### 启动
+
+```bash
+# 一键启动
+./start.sh
+
+# 或分别启动
+# 后端
+cd backend
+uvicorn main:app --reload --port 5001
+
+# 前端
+cd frontend
+pnpm dev
+```
+
+访问 http://localhost:5173
+
+## 📁 项目结构
+
+```
+life_tracker/
+├── backend/                # 后端代码
+│   ├── common/             # 公共模块（日志等）
+│   ├── fund/               # 基金模块
+│   │   ├── services/       # 服务层
+│   │   ├── config/         # 配置文件
+│   │   └── ...
+│   ├── heritage/           # 遗产模块
+│   │   ├── services/       # 服务层
+│   │   ├── db/             # 数据库层
+│   │   └── ...
+│   ├── llm/                # LLM 模块
+│   └── router/             # API 路由
+├── frontend/               # 前端代码
+│   └── src/
+│       ├── fund/           # 基金页面
+│       └── heritage/       # 遗产页面
+└── ...
+```
+
+## 🔧 技术栈
 
 ### 后端
-- **Python 3.9**
-- **Flask** - REST API 服务
-- **SQLite3** - 数据库
-- **openpyxl** - Excel 数据导入
+- **FastAPI** - 高性能异步 Web 框架
+- **SQLite / Supabase** - 数据存储
+- **httpx** - 异步 HTTP 客户端
+- **MiniMax API** - AI 大模型服务
 
 ### 前端
-- **Vue 3** - 现代 UI 框架
-- **Vite** - 快速开发工具
+- **Vue 3** - 渐进式 JavaScript 框架
+- **Vite** - 下一代前端构建工具
+- **Element Plus** - Vue 3 组件库
 - **Axios** - HTTP 客户端
 
-## 项目结构
+## 📖 API 文档
 
-```
-heritage/
-├── app.py                    # Flask 后端应用
-├── import_data.py            # 数据导入脚本
-├── heritage.db               # SQLite 数据库（运行后生成）
-├── whc-sites-2025.xlsx       # 原始数据源
-├── start.sh                  # 启动脚本
-├── frontend/                 # Vue3 前端
-│   ├── src/
-│   │   ├── App.vue          # 主应用组件
-│   │   ├── api.js           # API 调用
-│   │   ├── style.css        # 全局样式
-│   │   ├── main.js          # 入口文件
-│   │   └── components/
-│   │       └── SiteCard.vue  # 遗产卡片组件
-│   ├── index.html           # HTML 模板
-│   ├── vite.config.js       # Vite 配置
-│   └── package.json         # 依赖列表
-└── README.md
-```
+启动后端后访问：
+- Swagger UI: http://localhost:5001/docs
+- ReDoc: http://localhost:5001/redoc
 
-## 快速开始
+## 📝 更新日志
 
-### 前置要求
-- Python 3.9+
-- Node.js 18+ 和 npm
+### v1.1.0 (2025-01)
+- ✨ 新增 AI 助手功能，可询问遗产详情
+- ✨ 新增国内指数支持（沪深300、中证500 等）
+- 🎨 优化界面设计，更清爽的配色方案
+- ♻️ 重构后端架构，拆分服务层
+- 📝 新增日志模块
 
-### 自动启动（推荐）
+### v1.0.0 (2024-12)
+- 🎉 初始版本发布
+- 世界遗产浏览器功能
+- 基金净值查询功能
 
-```bash
-cd /Users/wangchao/Downloads/heritage
-bash start.sh
-```
+## 📄 许可证
 
-### 手动启动
+MIT License
 
-**1. 导入数据（首次运行）**
-```bash
-cd /Users/wangchao/Downloads/heritage
-/Users/wangchao/Downloads/heritage/.venv/bin/python import_data.py
-```
+## 🤝 贡献
 
-**2. 启动后端**
-```bash
-cd /Users/wangchao/Downloads/heritage
-/Users/wangchao/Downloads/heritage/.venv/bin/python app.py
-```
-
-**3. 启动前端（新终端）**
-```bash
-cd /Users/wangchao/Downloads/heritage/frontend
-npm run dev
-```
-
-然后打开浏览器访问：**http://localhost:5173**
-
-## API 文档
-
-### 获取遗产列表
-```
-GET /api/sites?country=&search=&page=1&limit=20
-```
-
-### 获取所有国家
-```
-GET /api/countries
-```
-
-### 更新遗产到访状态
-```
-PUT /api/sites/<id>/visited
-Body: { "visited": true/false }
-```
-
-### 获取已到访列表
-```
-GET /api/visited?page=1&limit=20
-```
-
-### 获取统计信息
-```
-GET /api/stats
-```
-
-## 数据库模式
-
-```sql
-CREATE TABLE heritage_sites (
-    id INTEGER PRIMARY KEY AUTOINCREMENT,
-    unique_number INTEGER,
-    name_en TEXT NOT NULL,
-    name_zh TEXT,
-    short_description_en TEXT,
-    short_description_zh TEXT,
-    country_en TEXT,
-    country_zh TEXT,
-    category TEXT,
-    date_inscribed INTEGER,
-    longitude REAL,
-    latitude REAL,
-    area_hectares REAL,
-    criteria_txt TEXT,
-    danger INTEGER DEFAULT 0,
-    secondary_dates TEXT,
-    date_end INTEGER,
-    danger_list TEXT,
-    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
-);
-
-CREATE TABLE heritage_visits (
-    unique_number INTEGER PRIMARY KEY,
-    visit_date TEXT
-);
-```
-
-## 使用指南
-
-### 浏览遗产
-1. 在"浏览全部"标签页查看所有遗产
-2. 使用右侧的"按国家过滤"下拉菜单选择特定国家
-3. 输入关键词进行搜索
-
-### 标记已到访
-1. 在遗产卡片右上角点击 ☆ 按钮
-2. 按钮会变成绿色的 ✓，表示已标记
-3. 标记会自动保存到数据库
-
-### 查看已到访
-1. 点击顶部的"我的到访"标签页
-2. 查看所有标记为已到访的遗产
-3. 可以点击绿色 ✓ 取消标记
-
-## 扩展建议
-
-📝 **计划中的功能**
-- [ ] 地图展示遗产地理位置
-- [ ] 导出已到访列表（PDF/Excel）
-- [ ] 用户账户系统和云同步
-- [ ] 添加用户评论和照片上传
-- [ ] 统计信息仪表板
-- [ ] 遗产详细信息页面
-- [ ] 移动端响应式优化
-- [ ] 黑暗模式主题
-
-## 数据来源
-
-数据来自 **UNESCO 世界遗产列表** (2025年)
-- 包含 1248 处世界遗产
-- 覆盖 172 个国家和地区
-- 包含文化遗产、自然遗产和混合遗产
-
-## 许可证
-
-MIT License - 自由使用和修改
-
-## 作者
-
-Created with ❤️ for heritage enthusiasts
-
----
-
-**提示**：首次运行时会自动从 Excel 文件导入所有数据到 SQLite 数据库，后续运行直接使用数据库，无需重新导入。
+欢迎提交 Issue 和 Pull Request！

@@ -23,21 +23,25 @@
           <el-icon><Upload /></el-icon>
           导入数据
         </el-button>
+        <el-button @click="$emit('open-settings')" size="default">
+          <el-icon><Setting /></el-icon>
+          设置
+        </el-button>
       </div>
     </div>
   </header>
 </template>
 
 <script>
-import { Upload } from '@element-plus/icons-vue'
+import { Upload, Setting } from '@element-plus/icons-vue'
 
 export default {
   name: 'AppHeader',
-  components: { Upload },
+  components: { Upload, Setting },
   props: {
     stats: { type: Object, default: null }
   },
-  emits: ['open-import']
+  emits: ['open-import', 'open-settings']
 }
 </script>
 

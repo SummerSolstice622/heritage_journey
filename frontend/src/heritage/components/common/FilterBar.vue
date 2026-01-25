@@ -27,6 +27,7 @@
       <el-input
         v-model="localFilters.search"
         @keyup.enter="onSearchChange"
+        @clear="onSearchChange"
         placeholder="搜索名称..."
         prefix-icon="Search"
         clearable
@@ -76,22 +77,15 @@ export default {
       Object.assign(localFilters, newVal)
     }, { deep: true })
 
-    const emitChange = () => {
-      emit('filter-change', { ...localFilters })
-    }
-
     const onCountryChange = () => {
-      emitChange()
       emit('filter-change', { ...localFilters, trigger: 'country' })
     }
 
     const onCategoryChange = () => {
-      emitChange()
       emit('filter-change', { ...localFilters, trigger: 'category' })
     }
 
     const onDateInscribedChange = () => {
-      emitChange()
       emit('filter-change', { ...localFilters, trigger: 'date_inscribed' })
     }
 
@@ -99,15 +93,23 @@ export default {
       if (localFilters.visit_year) {
         localFilters.visited_only = true
       }
-      emitChange()
+      emit('filter-change', { ...localFilters, trigger: 'visit_year' })
     }
 
-    const onVisitedChange = () => emitChange()
-    const onTransboundaryChange = () => emitChange()
-    const onDangerChange = () => emitChange()
+    const onVisitedChange = () => {
+      emit('filter-change', { ...localFilters, trigger: 'visited' })
+    }
+    
+    const onTransboundaryChange = () => {
+      emit('filter-change', { ...localFilters, trigger: 'transboundary' })
+    }
+    
+    const onDangerChange = () => {
+      emit('filter-change', { ...localFilters, trigger: 'danger' })
+    }
 
     const onSearchChange = () => {
-      emit('search', localFilters.search)
+      emit('filter-change', { ...localFilters, trigger: 'search' })
     }
 
     const resetFilters = () => {

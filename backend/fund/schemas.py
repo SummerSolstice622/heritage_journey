@@ -2,7 +2,6 @@
 FastAPI 接口交互模型 - Pydantic定义
 用于前后端数据传输，定义请求/响应格式
 """
-from datetime import date, datetime
 from typing import Any, Dict, List, Optional
 
 from pydantic import BaseModel, Field

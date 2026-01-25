@@ -4,91 +4,158 @@
     <nav class="main-nav">
       <div class="nav-container">
         <div class="nav-brand">
-          <h1>Life Tracker</h1>
+          <span class="brand-icon">🌍</span>
+          <h1>生活记录</h1>
         </div>
         <div class="nav-menu">
-          <div
-            v-for="item in menuItems"
-            :key="item.path"
-            class="nav-item"
-            :class="{ active: currentPage === item.id }"
-            @click="switchPage(item.id)"
-          >
-            <el-icon><component :is="item.icon" /></el-icon>
-            <span>{{ item.label }}</span>
-          </div>
+          <!-- 世界遗产下拉菜单 -->
+          <el-dropdown trigger="hover" @command="handleMenuCommand">
+            <div class="nav-item" :class="{ active: currentPage.startsWith('heritage') }">
+              <el-icon><Star /></el-icon>
+              <span>世界遗产</span>
+              <el-icon class="dropdown-arrow"><ArrowDown /></el-icon>
+            </div>
+            <template #dropdown>
+              <el-dropdown-menu>
+                <el-dropdown-item command="heritage">遗产列表</el-dropdown-item>
+                <el-dropdown-item command="heritage-countries">国家统计</el-dropdown-item>
+              </el-dropdown-menu>
+            </template>
+          </el-dropdown>
+
+          <!-- 基金下拉菜单 -->
+          <el-dropdown trigger="hover" @command="handleMenuCommand">
+            <div class="nav-item" :class="{ active: currentPage.startsWith('fund') }">
+              <el-icon><Money /></el-icon>
+              <span>基金净值</span>
+              <el-icon class="dropdown-arrow"><ArrowDown /></el-icon>
+            </div>
+            <template #dropdown>
+              <el-dropdown-menu>
+                <el-dropdown-item command="fund-exchange">场内基金</el-dropdown-item>
+                <el-dropdown-item command="fund-otc">场外基金</el-dropdown-item>
+              </el-dropdown-menu>
+            </template>
+          </el-dropdown>
         </div>
       </div>
     </nav>
 
     <!-- 页面内容 -->
     <main class="main-content">
-      <component :is="currentPageComponent" />
+      <component :is="currentPageComponent" :page-type="pageType" />
     </main>
   </div>
 </template>
 
 <script>
-import { ref, computed } from 'vue'
-import { Star, Money } from '@element-plus/icons-vue'
+import { ref, computed, markRaw } from 'vue'
+import { Star, Money, ArrowDown } from '@element-plus/icons-vue'
 
-// 导入两个子页面组件
+// 导入子页面组件
 import HeritageApp from './heritage/App.vue'
+import HeritageCountries from './heritage/components/CountryStats.vue'
 import FundApp from './fund/App.vue'
 
 export default {
   name: 'App',
   components: {
     HeritageApp,
-    FundApp
+    HeritageCountries,
+    FundApp,
+    Star,
+    Money,
+    ArrowDown
   },
   setup() {
     const currentPage = ref('heritage')
+    const pageType = ref('')  // 用于传递子页面类型 (exchange/otc)
 
-    const menuItems = [
-      { id: 'heritage', path: '/', label: '世界遗产', icon: Star },
-      { id: 'fund', path: '/fund', label: '基金净值', icon: Money }
-    ]
+    const pageComponents = {
+      'heritage': markRaw(HeritageApp),
+      'heritage-countries': markRaw(HeritageCountries),
+      'fund-exchange': markRaw(FundApp),
+      'fund-otc': markRaw(FundApp),
+    }
+
+    const pageTitles = {
+      'heritage': '世界遗产 - Life Tracker',
+      'heritage-countries': '国家统计 - Life Tracker',
+      'fund-exchange': '场内基金 - Life Tracker',
+      'fund-otc': '场外基金 - Life Tracker',
+    }
+
+    const pagePaths = {
+      'heritage': '/',
+      'heritage-countries': '/heritage/countries',
+      'fund-exchange': '/fund/exchange',
+      'fund-otc': '/fund/otc',
+    }
 
     const currentPageComponent = computed(() => {
-      return currentPage.value === 'fund' ? FundApp : HeritageApp
+      return pageComponents[currentPage.value] || pageComponents['heritage']
     })
+
+    const handleMenuCommand = (command) => {
+      switchPage(command)
+    }
 
     const switchPage = (pageId) => {
       currentPage.value = pageId
-      // 更新 URL 和页面标题
-      const item = menuItems.find(m => m.id === pageId)
-      if (item) {
-        window.history.pushState({}, '', item.path)
-        document.title = pageId === 'fund' ? '基金净值查询 - Life Tracker' : '世界遗产 - Life Tracker'
+      
+      // 设置 pageType 用于基金页面区分场内/场外
+      if (pageId === 'fund-exchange') {
+        pageType.value = 'exchange'
+      } else if (pageId === 'fund-otc') {
+        pageType.value = 'otc'
+      } else {
+        pageType.value = ''
       }
+      
+      // 更新 URL 和页面标题
+      const path = pagePaths[pageId] || '/'
+      const title = pageTitles[pageId] || '生活记录'
+      window.history.pushState({ page: pageId }, '', path)
+      document.title = title
     }
 
     // 处理浏览器前进后退
-    window.addEventListener('popstate', () => {
-      const path = window.location.pathname
-      const item = menuItems.find(m => m.path === path)
-      if (item) {
-        currentPage.value = item.id
+    window.addEventListener('popstate', (event) => {
+      if (event.state && event.state.page) {
+        currentPage.value = event.state.page
+      } else {
+        // 根据 URL 判断
+        initFromURL()
       }
     })
 
     // 初始化时检查 URL
     const initFromURL = () => {
       const path = window.location.pathname
-      const item = menuItems.find(m => m.path === path)
-      if (item) {
-        currentPage.value = item.id
-        document.title = item.id === 'fund' ? '基金净值查询 - Life Tracker' : '世界遗产 - Life Tracker'
+      for (const [pageId, pagePath] of Object.entries(pagePaths)) {
+        if (path === pagePath) {
+          currentPage.value = pageId
+          if (pageId === 'fund-exchange') {
+            pageType.value = 'exchange'
+          } else if (pageId === 'fund-otc') {
+            pageType.value = 'otc'
+          }
+          document.title = pageTitles[pageId] || '生活记录'
+          return
+        }
       }
+      // 默认首页
+      currentPage.value = 'heritage'
+      document.title = pageTitles['heritage']
     }
 
     initFromURL()
 
     return {
       currentPage,
-      menuItems,
+      pageType,
       currentPageComponent,
+      handleMenuCommand,
       switchPage
     }
   }
@@ -107,10 +174,10 @@ html, body {
 }
 
 :root {
-  --primary-color: #667eea;
-  --success-color: #67c23a;
-  --warning-color: #e6a23c;
-  --danger-color: #f56c6c;
+  --primary-color: #6366f1;
+  --success-color: #10b981;
+  --warning-color: #f59e0b;
+  --danger-color: #ef4444;
   --info-color: #909399;
   --dark-text: #303133;
   --border-color: #e4e7ed;
@@ -167,12 +234,13 @@ html, body {
   min-height: 100vh;
   display: flex;
   flex-direction: column;
-  background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+  background: linear-gradient(135deg, #f0f4ff 0%, #e8f0fe 50%, #f5f3ff 100%);
 }
 
 .main-nav {
-  background: white;
-  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.1);
+  background: rgba(255, 255, 255, 0.95);
+  backdrop-filter: blur(10px);
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.1);
   position: sticky;
   top: 0;
   z-index: 100;
@@ -185,12 +253,26 @@ html, body {
   display: flex;
   justify-content: space-between;
   align-items: center;
-  height: 70px;
+  height: 64px;
+}
+
+.nav-brand {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.brand-icon {
+  font-size: 28px;
 }
 
 .nav-brand h1 {
-  font-size: 24px;
-  color: var(--primary-color);
+  font-size: 22px;
+  font-weight: 700;
+  background: linear-gradient(135deg, #6366f1 0%, #8b5cf6 100%);
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+  background-clip: text;
   margin: 0;
 }
 
@@ -215,13 +297,18 @@ html, body {
 }
 
 .nav-item:hover {
-  background: var(--bg-color);
+  background: #f1f5f9;
   color: var(--primary-color);
 }
 
 .nav-item.active {
-  background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+  background: linear-gradient(135deg, #6366f1 0%, #8b5cf6 100%);
   color: white;
+}
+
+.dropdown-arrow {
+  margin-left: 4px;
+  font-size: 12px;
 }
 
 .main-content {

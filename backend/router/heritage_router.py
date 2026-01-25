@@ -10,12 +10,15 @@ from fastapi import APIRouter, File, Form, HTTPException, Query, UploadFile
 from fastapi.responses import FileResponse, JSONResponse
 
 from ..heritage.container import container
+from ..heritage.exceptions import (HeritageException)
 from ..heritage.excel_utils import (compare_heritage, export_heritage_to_xlsx,
                                     parse_heritage_excel)
 from ..heritage.models import WorldHeritage
-from ..heritage.schemas import (AllSitesResponse, CategoriesResponse,
-                                CountriesResponse, SiteResponse, SitesResponse,
-                                StatsResponse, VisitCreate, YearsResponse)
+from ..heritage.schemas import (AllSitesResponse, CacheClearResponse,
+                                CategoriesResponse, CountriesResponse,
+                                DataRefreshResponse, SiteResponse, SitesResponse, StatsResponse,
+                                VisitCreate, VisitDeleteResponse,
+                                VisitResponse, YearsResponse)
 
 router = APIRouter(prefix="/heritage", tags=["遗产管理"])
 
@@ -53,37 +56,42 @@ def get_sites(
     limit: int = Query(20, ge=1, le=100, description="每页数量"),
     visited: bool = Query(False, description="是否只显示已访问"),
     visit_year: str = Query("", description="到访年份"),
-    transboundary: bool = Query(None, description="是否只显示跨国遗产"),
-    danger: bool = Query(None, description="是否只显示濒危遗产"),
-):
+    transboundary: Optional[bool] = Query(None, description="是否只显示跨国遗产"),
+    danger: Optional[bool] = Query(None, description="是否只显示濒危遗产"),
+):  
     """获取遗产列表"""
-    sites, total, by_category = container.heritage_manager.filter(
-        country=country,
-        category=category,
-        date_inscribed=date_inscribed,
-        search=search,
-        visited_only=visited,
-        visit_year=visit_year,
-        transboundary=transboundary,
-        danger=danger,
-        page=page,
-        limit=limit,
-    )
+    try:
+        sites, total, by_category = container.heritage_manager.filter(
+            country=country,
+            category=category,
+            date_inscribed=date_inscribed,
+            search=search,
+            visited_only=visited,
+            visit_year=visit_year,
+            transboundary=transboundary,
+            danger=danger,
+            page=page,
+            limit=limit,
+        )
 
-    # 批量获取访问日期
-    visit_cache = container.visit_cache.get_all()
+        # 批量获取访问日期
+        visit_cache = container.visit_cache.get_all()
 
-    return {
-        "success": True,
-        "data": [heritage_to_response(s, visit_cache.get(s.unique_number)) for s in sites],
-        "pagination": {
-            "page": page,
-            "limit": limit,
-            "total": total,
-            "pages": (total + limit - 1) // limit,
-        },
-        "by_category": by_category,
-    }
+        return {
+            "success": True,
+            "data": [heritage_to_response(s, visit_cache.get(s.unique_number)) for s in sites],
+            "pagination": {
+                "page": page,
+                "limit": limit,
+                "total": total,
+                "pages": (total + limit - 1) // limit,
+            },
+            "by_category": by_category,
+        }
+    except HeritageException as e:
+        raise HTTPException(status_code=500, detail=str(e))
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=f"服务器错误: {str(e)}")
 
 
 @router.get("/sites/all", response_model=AllSitesResponse)
@@ -94,8 +102,8 @@ def get_all_sites(
     search: str = Query("", description="搜索关键词"),
     visited: bool = Query(False, description="是否只显示已访问"),
     visit_year: str = Query("", description="到访年份"),
-    transboundary: bool = Query(None, description="是否只显示跨国遗产"),
-    danger: bool = Query(None, description="是否只显示濒危遗产"),
+    transboundary: Optional[bool] = Query(None, description="是否只显示跨国遗产"),
+    danger: Optional[bool] = Query(None, description="是否只显示濒危遗产"),
 ):
     """获取所有遗产（无分页，用于地图显示）"""
     sites, total, _ = container.heritage_manager.filter(
@@ -126,8 +134,8 @@ def get_countries(
     search: str = Query("", description="搜索关键词"),
     visited: bool = Query(False, description="是否只显示已访问的国家"),
     visit_year: str = Query("", description="到访年份"),
-    transboundary: bool = Query(None, description="是否只显示跨国遗产"),
-    danger: bool = Query(None, description="是否只显示濒危遗产"),
+    transboundary: Optional[bool] = Query(None, description="是否只显示跨国遗产"),
+    danger: Optional[bool] = Query(None, description="是否只显示濒危遗产"),
 ):
     """获取所有国家列表（下拉框联动）"""
     countries = container.heritage_manager.get_countries(
@@ -149,8 +157,8 @@ def get_categories(
     search: str = Query("", description="搜索关键词"),
     visited: bool = Query(False, description="是否只显示已访问的类别"),
     visit_year: str = Query("", description="到访年份"),
-    transboundary: bool = Query(None, description="是否只显示跨国遗产"),
-    danger: bool = Query(None, description="是否只显示濒危遗产"),
+    transboundary: Optional[bool] = Query(None, description="是否只显示跨国遗产"),
+    danger: Optional[bool] = Query(None, description="是否只显示濒危遗产"),
 ):
     """获取所有遗产类别（下拉框联动）"""
     categories = container.heritage_manager.get_categories(
@@ -173,8 +181,8 @@ def get_years(
     search: str = Query("", description="搜索关键词"),
     visited: bool = Query(False, description="是否只显示已访问的年份"),
     visit_year: str = Query("", description="到访年份"),
-    transboundary: bool = Query(None, description="是否只显示跨国遗产"),
-    danger: bool = Query(None, description="是否只显示濒危遗产"),
+    transboundary: Optional[bool] = Query(None, description="是否只显示跨国遗产"),
+    danger: Optional[bool] = Query(None, description="是否只显示濒危遗产"),
 ):
     """获取所有列入年份（下拉框联动）"""
     years = container.heritage_manager.get_years(
@@ -196,8 +204,8 @@ def get_visit_years(
     category: str = Query("", description="遗产类别"),
     date_inscribed: str = Query("", description="列入年份"),
     search: str = Query("", description="搜索关键词"),
-    transboundary: bool = Query(None, description="是否只显示跨国遗产"),
-    danger: bool = Query(None, description="是否只显示濒危遗产"),
+    transboundary: Optional[bool] = Query(None, description="是否只显示跨国遗产"),
+    danger: Optional[bool] = Query(None, description="是否只显示濒危遗产"),
 ):
     """获取所有到访年份（下拉框联动）"""
     years = container.heritage_manager.get_visit_years(
@@ -211,25 +219,39 @@ def get_visit_years(
     return {"success": True, "data": years}
 
 
-@router.post("/sites/{unique_number}/visit")
+@router.post("/sites/{unique_number}/visit", response_model=VisitResponse)
 def add_visit(unique_number: int, visit: VisitCreate):
     """添加或更新访问记录"""
-    success = container.heritage_manager.add_visit(unique_number, visit.visit_date)
-    if not success:
-        raise HTTPException(status_code=404, detail="Site not found")
-    return {"success": True, "unique_number": unique_number, "visit_date": visit.visit_date}
+    try:
+        success = container.heritage_manager.add_visit(unique_number, visit.visit_date)
+        if not success:
+            raise HTTPException(status_code=404, detail="遗产不存在")
+        return VisitResponse(
+            success=True,
+            unique_number=unique_number,
+            visit_date=visit.visit_date
+        )
+    except HTTPException:
+        raise
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=f"添加访问记录失败: {str(e)}")
 
 
-@router.delete("/sites/{unique_number}/visit")
+@router.delete("/sites/{unique_number}/visit", response_model=VisitDeleteResponse)
 def remove_visit(unique_number: int):
     """删除访问记录"""
-    if not container.heritage_manager.remove_visit(unique_number):
-        raise HTTPException(status_code=404, detail="Visit record not found")
-    return {
-        "success": True,
-        "unique_number": unique_number,
-        "visit_date": None,
-    }
+    try:
+        if not container.heritage_manager.remove_visit(unique_number):
+            raise HTTPException(status_code=404, detail="访问记录不存在")
+        return VisitDeleteResponse(
+            success=True,
+            unique_number=unique_number,
+            visit_date=None,
+        )
+    except HTTPException:
+        raise
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=f"删除访问记录失败: {str(e)}")
 
 
 @router.get("/stats", response_model=StatsResponse)
@@ -239,22 +261,35 @@ def get_stats():
     return {"success": True, "data": stats}
 
 
+@router.get("/country-stats")
+def get_country_stats():
+    """获取按国家统计的遗产数据"""
+    stats = container.heritage_manager.get_country_stats()
+    return {"success": True, "data": stats}
+
+
 # ========== 管理端API ==========
 
 
-@router.post("/admin/cache/clear")
+@router.post("/admin/cache/clear", response_model=CacheClearResponse)
 def clear_cache():
     """清除缓存"""
-    container.cache.clear()
-    container.heritage_manager.init_cache()
-    return {"success": True, "message": "Cache cleared"}
+    try:
+        container.cache.clear()
+        container.heritage_manager.init_cache()
+        return CacheClearResponse(success=True, message="缓存已清除")
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=f"清除缓存失败: {str(e)}")
 
 
-@router.post("/admin/data/refresh")
+@router.post("/admin/data/refresh", response_model=DataRefreshResponse)
 def refresh_data():
     """刷新数据"""
-    container.heritage_manager.refresh_cache()
-    return {"success": True, "message": "Data refreshed"}
+    try:
+        container.heritage_manager.refresh_cache()
+        return DataRefreshResponse(success=True, message="数据已刷新")
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=f"刷新数据失败: {str(e)}")
 
 
 @router.post("/admin/import/analyze")
@@ -399,8 +434,8 @@ def export_sites(
     search: str = Query("", description="搜索关键词"),
     visited: bool = Query(False, description="是否只显示已访问"),
     visit_year: str = Query("", description="到访年份"),
-    transboundary: bool = Query(None, description="是否只显示跨国遗产"),
-    danger: bool = Query(None, description="是否只显示濒危遗产"),
+    transboundary: Optional[bool] = Query(None, description="是否只显示跨国遗产"),
+    danger: Optional[bool] = Query(None, description="是否只显示濒危遗产"),
 ):
     """导出过滤后的遗产列表到 Excel 文件"""
     sites, _, _ = container.heritage_manager.filter(

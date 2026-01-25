@@ -11,6 +11,24 @@
             </el-link>
           </template>
         </el-alert>
+
+        <!-- 导入模式选择 -->
+        <div class="import-mode-section">
+          <span class="mode-label">导入模式：</span>
+          <el-radio-group v-model="importMode">
+            <el-radio-button value="full">
+              <el-tooltip content="以 Excel 为准，会删除 Excel 中不存在的记录" placement="top">
+                <span>完全同步</span>
+              </el-tooltip>
+            </el-radio-button>
+            <el-radio-button value="incremental">
+              <el-tooltip content="只新增和更新，不删除现有记录" placement="top">
+                <span>仅新增更新</span>
+              </el-tooltip>
+            </el-radio-button>
+          </el-radio-group>
+        </div>
+
         <el-upload
           drag
           accept=".xlsx"
@@ -29,8 +47,11 @@
 
       <!-- 步骤2：显示差异摘要 -->
       <div v-else-if="importStep === 2">
-        <el-alert type="info" :closable="false" show-icon style="margin-bottom: 16px;">
-          分析完成，请确认以下变更：
+        <el-alert :type="importMode === 'full' ? 'warning' : 'info'" :closable="false" show-icon style="margin-bottom: 16px;">
+          <template #title>
+            <span v-if="importMode === 'full'">完全同步模式：将新增、更新、删除以下遗产</span>
+            <span v-else>仅新增更新模式：将新增和更新以下遗产（不删除）</span>
+          </template>
         </el-alert>
 
         <!-- 统计摘要 -->
@@ -42,7 +63,11 @@
             <el-statistic title="将更新" :value="importSummary.to_update" />
           </el-col>
           <el-col :span="8">
-            <el-statistic title="将删除" :value="importSummary.to_delete" />
+            <el-statistic 
+              title="将删除" 
+              :value="importMode === 'full' ? importSummary.to_delete : 0"
+              :class="{ 'disabled-stat': importMode === 'incremental' }"
+            />
           </el-col>
         </el-row>
 
@@ -70,7 +95,11 @@
             </el-table>
           </el-collapse-item>
 
-          <el-collapse-item title="将删除的遗产（点击展开）" name="delete" v-if="importDeletions.length">
+          <el-collapse-item 
+            title="将删除的遗产（点击展开）" 
+            name="delete" 
+            v-if="importDeletions.length && importMode === 'full'"
+          >
             <el-table :data="importDeletions" max-height="200" size="small">
               <el-table-column prop="unique_number" label="编号" width="80" />
               <el-table-column prop="name_zh" label="中文名" />
@@ -92,17 +121,17 @@
 
     <template #footer>
       <el-button @click="cancelImport" v-if="importStep === 2" :disabled="importing">取消</el-button>
-      <el-button type="primary" @click="confirmImport" v-if="importStep === 2 && (importSummary.to_add + importSummary.to_update + importSummary.to_delete) > 0">
-        确认导入 ({{ importSummary.to_add + importSummary.to_update + importSummary.to_delete }} 项变更)
+      <el-button type="primary" @click="confirmImport" v-if="importStep === 2 && totalChanges > 0">
+        确认导入 ({{ totalChanges }} 项变更)
       </el-button>
     </template>
   </el-dialog>
 </template>
 
 <script>
-import { ref, reactive, watch } from 'vue'
+import { ref, reactive, watch, computed } from 'vue'
 import { UploadFilled } from '@element-plus/icons-vue'
-import { useImport } from '../composables/useImport'
+import { useImport } from '../../composables/useImport'
 
 export default {
   name: 'ImportDialog',
@@ -115,6 +144,7 @@ export default {
     const visible = ref(false)
     const importStep = ref(1)
     const importFile = ref(null)
+    const importMode = ref('full')  // 'full' | 'incremental'
     const importSummary = ref({ to_add: 0, to_update: 0, to_delete: 0 })
     const importAdditions = ref([])
     const importUpdates = ref([])
@@ -123,6 +153,14 @@ export default {
     const activeCollapse = ref(['add', 'update', 'delete'])
 
     const { analyzing, importing, analyze, confirm } = useImport()
+
+    // 计算总变更数
+    const totalChanges = computed(() => {
+      const add = importSummary.value.to_add
+      const update = importSummary.value.to_update
+      const del = importMode.value === 'full' ? importSummary.value.to_delete : 0
+      return add + update + del
+    })
 
     // 同步 visible 与 modelValue
     watch(() => props.modelValue, (val) => {
@@ -139,6 +177,7 @@ export default {
     const resetState = () => {
       importStep.value = 1
       importFile.value = null
+      importMode.value = 'full'
       importSummary.value = { to_add: 0, to_update: 0, to_delete: 0 }
       importAdditions.value = []
       importUpdates.value = []
@@ -156,7 +195,7 @@ export default {
       if (!importFile.value) return
 
       try {
-        const response = await analyze(importFile.value)
+        const response = await analyze(importFile.value, importMode.value)
         if (response.data.success) {
           importSummary.value = response.data.data.summary
           importAdditions.value = response.data.data.additions
@@ -164,8 +203,7 @@ export default {
           importDeletions.value = response.data.data.deletions
 
           // 如果没有变更，直接显示结果页面
-          const totalChanges = importSummary.value.to_add + importSummary.value.to_update + importSummary.value.to_delete
-          if (totalChanges === 0) {
+          if (totalChanges.value === 0) {
             importResult.value = {
               success: true,
               message: '数据已是最新，无需任何变更'
@@ -192,7 +230,10 @@ export default {
         const changes = {
           add_unique_numbers: importAdditions.value.map(a => a.unique_number),
           update_unique_numbers: importUpdates.value.map(u => u.unique_number),
-          delete_unique_numbers: importDeletions.value.map(d => d.unique_number)
+          // 增量模式不删除
+          delete_unique_numbers: importMode.value === 'full' 
+            ? importDeletions.value.map(d => d.unique_number) 
+            : []
         }
 
         const response = await confirm(importFile.value, changes)
@@ -226,6 +267,7 @@ export default {
     return {
       visible,
       importStep,
+      importMode,
       importSummary,
       importAdditions,
       importUpdates,
@@ -234,6 +276,7 @@ export default {
       analyzing,
       importResult,
       activeCollapse,
+      totalChanges,
       handleFileChange,
       analyzeFile,
       confirmImport,
@@ -243,3 +286,24 @@ export default {
   }
 }
 </script>
+
+<style scoped>
+.import-mode-section {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 20px;
+  padding: 12px 16px;
+  background: #f5f7fa;
+  border-radius: 8px;
+}
+
+.mode-label {
+  font-weight: 500;
+  color: #606266;
+}
+
+.disabled-stat {
+  opacity: 0.4;
+}
+</style>

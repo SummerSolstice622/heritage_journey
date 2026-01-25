@@ -15,11 +15,11 @@
 import { ref, watch } from 'vue'
 
 export default {
-  name: 'PaginationBar',
+  name: 'FundPaginationBar',
   props: {
     modelValue: { type: Number, default: 1 },
     pagination: { type: Object, default: null },
-    pageSize: { type: Number, default: 12 }
+    pageSize: { type: Number, default: 20 }
   },
   emits: ['update:modelValue'],
   setup(props, { emit }) {

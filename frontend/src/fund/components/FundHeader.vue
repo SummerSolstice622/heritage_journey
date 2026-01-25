@@ -2,8 +2,8 @@
   <header class="fund-header">
     <div class="header-content">
       <div class="header-title">
-        <h1>基金净值查询</h1>
-        <p class="header-subtitle">QDII 指数基金行情</p>
+        <h1>{{ pageTitle }}</h1>
+        <p class="header-subtitle">{{ pageSubtitle }}</p>
       </div>
       <div class="header-stats" v-if="stats">
         <div class="stat-item main">
@@ -11,15 +11,15 @@
           <span class="stat-label">只基金</span>
         </div>
         <div class="stat-divider"></div>
-        <div class="stat-item" v-if="stats.by_type">
+        <div class="stat-item" v-if="stats.by_type && !pageType">
           <span class="stat-value">{{ stats.by_type['场内'] || 0 }}</span>
           <span class="stat-label">场内</span>
         </div>
-        <div class="stat-item" v-if="stats.by_type">
+        <div class="stat-item" v-if="stats.by_type && !pageType">
           <span class="stat-value">{{ stats.by_type['场外'] || 0 }}</span>
           <span class="stat-label">场外</span>
         </div>
-        <div class="stat-item" v-if="stats.by_type">
+        <div class="stat-item" v-if="stats.by_type && !pageType">
           <span class="stat-value">{{ stats.by_type['LOF'] || 0 }}</span>
           <span class="stat-label">LOF</span>
         </div>
@@ -29,10 +29,28 @@
 </template>
 
 <script>
+import { computed } from 'vue'
+
 export default {
   name: 'FundHeader',
   props: {
-    stats: { type: Object, default: null }
+    stats: { type: Object, default: null },
+    pageType: { type: String, default: '' }
+  },
+  setup(props) {
+    const pageTitle = computed(() => {
+      if (props.pageType === 'exchange') return '场内基金'
+      if (props.pageType === 'otc') return '场外基金'
+      return '基金净值查询'
+    })
+
+    const pageSubtitle = computed(() => {
+      if (props.pageType === 'exchange') return 'LOF / ETF 联接基金'
+      if (props.pageType === 'otc') return '普通场外 QDII 指数基金'
+      return 'QDII 指数基金行情'
+    })
+
+    return { pageTitle, pageSubtitle }
   }
 }
 </script>

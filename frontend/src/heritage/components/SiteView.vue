@@ -17,6 +17,7 @@
           v-for="site in sites"
           :key="site.unique_number"
           :site="site"
+          :description-lines="descriptionLines"
           @toggle-visit="$emit('toggle-visit', site)"
         />
       </div>
@@ -41,7 +42,8 @@ export default {
   props: {
     sites: { type: Array, default: () => [] },
     loading: { type: Boolean, default: false },
-    viewMode: { type: String, default: 'list' }
+    viewMode: { type: String, default: 'list' },
+    descriptionLines: { type: Number, default: 3 }
   },
   emits: ['toggle-visit'],
   setup(props) {
@@ -103,9 +105,16 @@ export default {
     // 监听站点数据变化（地图模式下需要更新标记）
     watch(() => props.sites, () => {
       if (props.viewMode === 'map' && map) {
+        // 清除现有标记
+        map.eachLayer((layer) => {
+          if (layer instanceof L.Marker) {
+            map.removeLayer(layer)
+          }
+        })
+        // 重新添加标记
         addSiteMarkers()
       }
-    }, { deep: true })
+    })
 
     // 组件卸载时销毁地图
     onUnmounted(() => {

@@ -1,0 +1,73 @@
+"""
+基金加载服务
+"""
+from typing import List
+
+from ..builder import FundBasicBuilder
+from ..cache import FundCache
+from ..east_money import EastMoneyClient
+from ..exceptions import FundAPIError
+from ..models import Fund
+
+
+class FundLoaderService:
+    """
+    基金加载服务
+
+    职责：
+    - 从 API 加载全部基金
+    - 构建 Fund 对象
+    - 刷新缓存
+    """
+
+    def __init__(self, client: EastMoneyClient, cache: FundCache):
+        self.client = client
+        self.cache = cache
+
+    async def load_all_funds(self) -> int:
+        """
+        加载所有基金
+
+        Returns:
+            加载的基金数量
+        """
+        if self.cache.is_valid():
+            return len(self.cache.get_all())
+
+        try:
+            raw_funds = await self.client.get_all_funds()
+        except Exception as e:
+            raise FundAPIError(f"获取基金列表失败: {str(e)}")
+
+        # 使用 builder 构建 Fund 对象
+        funds = []
+        for raw in raw_funds:
+            builder = FundBasicBuilder(raw)
+            fund = builder.build()
+
+            # 只保留有跟踪指数名称的指数基金
+            has_index = bool(fund.index_name)
+            if (not fund.is_qdii and not has_index) or fund.product_type != "指数型":
+                continue
+
+            funds.append(fund)
+
+        # 刷新缓存
+        count = self.cache.refresh(funds)
+        print(f"加载了 {count} 只指数基金")
+        return count
+
+    def filter_by_index(self, index_names: List[str]) -> List[Fund]:
+        """
+        按指数名称筛选
+
+        Args:
+            index_names: 指数名称列表
+
+        Returns:
+            筛选后的基金列表
+        """
+        funds = self.cache.get_all()
+        if not index_names:
+            return funds
+        return [f for f in funds if f.index_name in index_names]

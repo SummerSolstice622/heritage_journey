@@ -11,17 +11,22 @@ export default defineConfig({
   },
   server: {
     port: 5173,
-    historyApiFallback: true,
     proxy: {
       '/api': {
         target: 'http://127.0.0.1:5001',
         changeOrigin: true
       },
-      '/heritage': {
+      '/llm': {
         target: 'http://127.0.0.1:5001',
         changeOrigin: true
       },
-      '/fund/': {
+      // 代理 heritage API 路径
+      '^/heritage/(sites|categories|years|visit-years|stats|countries)': {
+        target: 'http://127.0.0.1:5001',
+        changeOrigin: true
+      },
+      // 只代理 fund API 路径，不代理 /fund/exchange, /fund/otc 等前端路由
+      '^/fund/(funds|nav|returns|period-return|year-return|month-return|filter-options|available-categories|available-currencies|export|health)': {
         target: 'http://127.0.0.1:5001',
         changeOrigin: true
       },
