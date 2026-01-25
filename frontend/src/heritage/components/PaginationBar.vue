@@ -4,9 +4,10 @@
       v-model:current-page="currentPageValue"
       :page-size="pageSize"
       :total="pagination.total"
+      :page-count="pagination.pages"
       layout="prev, pager, next, jumper"
     />
-    <span class="page-info">共 {{ pagination.total }} 处</span>
+    <span class="page-info">共 {{ pagination.total }} 只基金</span>
   </div>
 </template>
 

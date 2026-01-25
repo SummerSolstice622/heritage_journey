@@ -1,5 +1,5 @@
 import { ref, reactive, watch } from 'vue'
-import { heritageAPI } from '../api'
+import { heritageAPI } from '../../api'
 
 export function useSites() {
   const sites = ref([])

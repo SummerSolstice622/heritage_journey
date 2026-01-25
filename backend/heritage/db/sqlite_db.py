@@ -8,7 +8,6 @@ from typing import Any, Dict, List, Optional
 from ..models import WorldHeritage
 from .base import BaseHeritageDB, BaseVisitDB
 
-
 # 从环境变量获取数据库路径，默认值确保在没有配置时也能工作
 DB_PATH = os.getenv('DB_PATH', 'life_track.db')
 

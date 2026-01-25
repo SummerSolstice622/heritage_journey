@@ -10,11 +10,12 @@ from fastapi import APIRouter, File, Form, HTTPException, Query, UploadFile
 from fastapi.responses import FileResponse, JSONResponse
 
 from ..heritage.container import container
+from ..heritage.excel_utils import (compare_heritage, export_heritage_to_xlsx,
+                                    parse_heritage_excel)
 from ..heritage.models import WorldHeritage
-from ..heritage.schemas import (AllSitesResponse, CategoriesResponse, CountriesResponse,
-                                SiteResponse, SitesResponse, StatsResponse, VisitCreate,
-                                YearsResponse)
-from ..heritage.excel_utils import compare_heritage, export_heritage_to_xlsx, parse_heritage_excel
+from ..heritage.schemas import (AllSitesResponse, CategoriesResponse,
+                                CountriesResponse, SiteResponse, SitesResponse,
+                                StatsResponse, VisitCreate, YearsResponse)
 
 router = APIRouter(prefix="/heritage", tags=["遗产管理"])
 

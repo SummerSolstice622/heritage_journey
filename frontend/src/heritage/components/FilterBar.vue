@@ -1,8 +1,7 @@
 <template>
-  <div class="filter-bar card">
-    <!-- 第一行：下拉框 + 搜索 -->
+  <div class="filter-bar">
     <div class="filter-row">
-      <el-select v-model="localFilters.country" @change="onCountryChange" placeholder="国家" clearable filterable style="width: 140px">
+      <el-select v-model="localFilters.country" @change="onCountryChange" placeholder="国家" clearable filterable style="width: 130px">
         <el-option
           v-for="country in countries"
           :key="country.country_zh"
@@ -10,19 +9,19 @@
           :value="country.country_zh"
         />
       </el-select>
-      <el-select v-model="localFilters.category" @change="onCategoryChange" placeholder="类别" clearable style="width: 140px">
-        <el-option label="所有类别" value="" />
+      <el-select v-model="localFilters.category" @change="onCategoryChange" placeholder="类别" clearable style="width: 130px">
+        <el-option label="全部" value="" />
         <el-option
           v-for="cat in categories"
           :key="cat"
-          :label="cat === 'C' ? '文化遗产 (C)' : cat === 'N' ? '自然遗产 (N)' : '混合遗产 (C/N)'"
+          :label="cat === 'C' ? '文化遗产' : cat === 'N' ? '自然遗产' : '混合'"
           :value="cat"
         />
       </el-select>
-      <el-select v-model="localFilters.date_inscribed" @change="onDateInscribedChange" placeholder="列入年份" clearable style="width: 120px">
+      <el-select v-model="localFilters.date_inscribed" @change="onDateInscribedChange" placeholder="列入年份" clearable style="width: 110px">
         <el-option v-for="year in years" :key="year" :label="String(year)" :value="year" />
       </el-select>
-      <el-select v-model="localFilters.visit_year" @change="onVisitYearChange" placeholder="到访年份" clearable style="width: 120px">
+      <el-select v-model="localFilters.visit_year" @change="onVisitYearChange" placeholder="到访年份" clearable style="width: 110px">
         <el-option v-for="year in visitYears" :key="year" :label="String(year)" :value="year" />
       </el-select>
       <el-input
@@ -31,32 +30,36 @@
         placeholder="搜索名称..."
         prefix-icon="Search"
         clearable
-        style="width: 180px"
+        style="width: 160px"
+        :maxlength="100"
       />
-    </div>
 
-    <!-- 第二行：复选框组 + 导出 + 清除按钮 -->
-    <div class="filter-row">
       <div class="filter-options">
-        <el-checkbox v-model="localFilters.visited_only" @change="onVisitedChange">只显示已到访</el-checkbox>
-        <el-checkbox v-model="localFilters.transboundary" @change="onTransboundaryChange">跨国遗产</el-checkbox>
-        <el-checkbox v-model="localFilters.danger" @change="onDangerChange">濒危遗产</el-checkbox>
+        <el-checkbox v-model="localFilters.visited_only" @change="onVisitedChange">已到访</el-checkbox>
+        <el-checkbox v-model="localFilters.transboundary" @change="onTransboundaryChange">跨国</el-checkbox>
+        <el-checkbox v-model="localFilters.danger" @change="onDangerChange">濒危</el-checkbox>
       </div>
-      <el-button type="success" @click="$emit('export')" size="small">
-        <el-icon><Download /></el-icon> 导出列表
-      </el-button>
-      <el-button type="primary" @click="resetFilters" size="small">清除</el-button>
+
+      <div class="filter-actions">
+        <el-button type="primary" plain @click="resetFilters" size="default">
+          <el-icon><Refresh /></el-icon>
+        </el-button>
+        <el-button type="success" @click="$emit('export')" size="default">
+          <el-icon><Download /></el-icon>
+          导出
+        </el-button>
+      </div>
     </div>
   </div>
 </template>
 
 <script>
 import { reactive, watch } from 'vue'
-import { Download } from '@element-plus/icons-vue'
+import { Download, Refresh } from '@element-plus/icons-vue'
 
 export default {
   name: 'FilterBar',
-  components: { Download },
+  components: { Download, Refresh },
   props: {
     countries: { type: Array, default: () => [] },
     categories: { type: Array, default: () => [] },
@@ -137,7 +140,11 @@ export default {
 
 <style scoped>
 .filter-bar {
-  margin-bottom: 30px;
+  background: white;
+  border-radius: 12px;
+  padding: 16px 20px;
+  margin-bottom: 20px;
+  box-shadow: 0 2px 12px rgba(0, 0, 0, 0.06);
 }
 
 .filter-row {
@@ -147,21 +154,23 @@ export default {
   align-items: center;
 }
 
-.filter-row .el-select {
-  margin-right: 0;
-}
-
 .filter-options {
   display: flex;
   align-items: center;
-  gap: 20px;
-  padding: 8px 16px;
+  gap: 16px;
+  padding: 6px 12px;
   background: #f8f9fa;
-  border-radius: 8px;
+  border-radius: 6px;
   border: 1px solid var(--border-color);
 }
 
 .filter-options .el-checkbox {
   margin-right: 0;
+}
+
+.filter-actions {
+  display: flex;
+  gap: 8px;
+  margin-left: auto;
 }
 </style>

@@ -4,7 +4,13 @@ Subabase数据库实现
 import os
 from typing import Any, Dict, List, Optional
 
-from supabase import Client, create_client
+try:
+    from supabase import Client, create_client
+    HAS_SUPABASE = True
+except ImportError:
+    HAS_SUPABASE = False
+    Client = None
+    create_client = None
 
 from ..models import WorldHeritage
 from .base import BaseHeritageDB, BaseVisitDB
@@ -14,6 +20,8 @@ class SubBaseHeritageDB(BaseHeritageDB):
     """世界遗产Subabase数据库实现"""
 
     def __init__(self):
+        if not HAS_SUPABASE:
+            raise ImportError("supabase module not installed. Please install it with: pip install supabase")
         self.client: Client = self._get_client()
 
     def _get_client(self) -> Client:

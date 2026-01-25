@@ -1,5 +1,5 @@
 import { ref } from 'vue'
-import { heritageAPI } from '../api'
+import { heritageAPI } from '../../api'
 
 export function useStats() {
   const stats = ref(null)

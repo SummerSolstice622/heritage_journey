@@ -215,7 +215,8 @@ def export_heritage_to_xlsx(heritages: List[WorldHeritage], visit_dates: Dict[in
         visit_dates: 访问日期字典 {unique_number: visit_date}
         output_path: 输出文件路径
     """
-    from openpyxl.styles import Font, Alignment, PatternFill, Border, Side  # type: ignore
+    from openpyxl.styles import (Alignment, Border, Font,  # type: ignore
+                                 PatternFill, Side)
     from openpyxl.utils import get_column_letter  # type: ignore
 
     wb = openpyxl.Workbook()  # type: ignore

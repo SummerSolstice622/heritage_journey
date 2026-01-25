@@ -1,174 +1,164 @@
 <template>
   <div class="app-wrapper">
-    <!-- 顶部导航 -->
-    <AppHeader :stats="stats" @open-import="showImportDialog = true" />
-
-    <!-- 主要内容 -->
-    <main class="app-main">
-      <div class="container">
-        <!-- 过滤控件 -->
-        <FilterBar
-          :countries="countries"
-          :categories="categories"
-          :years="years"
-          :visit-years="visitYears"
-          :filters="filters"
-          @filter-change="handleFilterChange"
-          @reset="handleReset"
-          @search="onSearch"
-          @export="handleExport"
-        />
-
-        <!-- 结果统计和视图切换 -->
-        <ResultBar
-          :pagination="pagination"
-          :by-category="byCategory"
-          :view-mode="viewMode"
-          @switch-view="switchView"
-        />
-
-        <!-- 遗产列表 / 地图 -->
-        <SiteView
-          :sites="sites"
-          :loading="loading"
-          :view-mode="viewMode"
-          @toggle-visit="toggleVisit"
-        />
-
-        <!-- 分页 -->
-        <PaginationBar
-          v-model="currentPage"
-          :pagination="pagination"
-        />
+    <!-- 顶部导航栏 -->
+    <nav class="main-nav">
+      <div class="nav-container">
+        <div class="nav-brand">
+          <h1>Life Tracker</h1>
+        </div>
+        <div class="nav-menu">
+          <div
+            v-for="item in menuItems"
+            :key="item.path"
+            class="nav-item"
+            :class="{ active: currentPage === item.id }"
+            @click="switchPage(item.id)"
+          >
+            <el-icon><component :is="item.icon" /></el-icon>
+            <span>{{ item.label }}</span>
+          </div>
+        </div>
       </div>
+    </nav>
+
+    <!-- 页面内容 -->
+    <main class="main-content">
+      <component :is="currentPageComponent" />
     </main>
-
-    <!-- 日期选择弹窗 -->
-    <DatePickerDialog
-      v-model="showDatePicker"
-      :site="selectedSite"
-      @confirm="confirmVisit"
-    />
-
-    <!-- 取消到访确认弹窗 -->
-    <UnvisitConfirmDialog
-      v-model="showUnvisitConfirm"
-      :site="selectedSite"
-      @confirm="confirmUnvisit"
-    />
-
-    <!-- 导入数据弹窗 -->
-    <ImportDialog
-      v-model="showImportDialog"
-      @imported="onImportComplete"
-    />
-
-    <!-- 底部 -->
-    <AppFooter />
   </div>
 </template>
 
 <script>
-import { ref, onMounted } from 'vue'
-import AppHeader from './components/AppHeader.vue'
-import AppFooter from './components/AppFooter.vue'
-import FilterBar from './components/FilterBar.vue'
-import ResultBar from './components/ResultBar.vue'
-import SiteView from './components/SiteView.vue'
-import PaginationBar from './components/PaginationBar.vue'
-import DatePickerDialog from './components/DatePickerDialog.vue'
-import UnvisitConfirmDialog from './components/UnvisitConfirmDialog.vue'
-import ImportDialog from './components/ImportDialog.vue'
+import { ref, computed } from 'vue'
+import { Star, Money } from '@element-plus/icons-vue'
 
-import { useSites } from './composables/useSites'
-import { useFilters } from './composables/useFilters'
-import { useVisit } from './composables/useVisit'
-import { useStats } from './composables/useStats'
-import { useExport } from './composables/useExport'
+// 导入两个子页面组件
+import HeritageApp from './heritage/App.vue'
+import FundApp from './fund/App.vue'
 
 export default {
   name: 'App',
   components: {
-    AppHeader,
-    AppFooter,
-    FilterBar,
-    ResultBar,
-    SiteView,
-    PaginationBar,
-    DatePickerDialog,
-    UnvisitConfirmDialog,
-    ImportDialog
+    HeritageApp,
+    FundApp
   },
   setup() {
-    const viewMode = ref('list')
-    const showImportDialog = ref(false)
+    const currentPage = ref('heritage')
 
-    // Composables
-    const { sites, loading, pagination, byCategory, filters, currentPage, fetchSites, resetAndFetch } = useSites()
-    const { countries, categories, years, visitYears, fetchFilterOptions, handleFilterChange, handleReset } = useFilters(resetAndFetch)
-    const { stats, fetchStats } = useStats()
-    const { exportSites: doExport } = useExport()
-    const {
-      showDatePicker, showUnvisitConfirm, selectedSite,
-      toggleVisit, confirmVisit, confirmUnvisit
-    } = useVisit(() => fetchStats())
+    const menuItems = [
+      { id: 'heritage', path: '/', label: '世界遗产', icon: Star },
+      { id: 'fund', path: '/fund', label: '基金净值', icon: Money }
+    ]
 
-    // 搜索
-    const onSearch = () => {
-      fetchSites()
-    }
-
-    // 导出
-    const handleExport = () => {
-      doExport(filters)
-    }
-
-    // 切换视图
-    const switchView = (mode) => {
-      viewMode.value = mode
-    }
-
-    // 导入完成
-    const onImportComplete = () => {
-      fetchSites()
-      fetchStats()
-    }
-
-    // 初始化
-    onMounted(() => {
-      fetchSites()
-      fetchFilterOptions({})
-      fetchStats()
+    const currentPageComponent = computed(() => {
+      return currentPage.value === 'fund' ? FundApp : HeritageApp
     })
 
+    const switchPage = (pageId) => {
+      currentPage.value = pageId
+      // 更新 URL 和页面标题
+      const item = menuItems.find(m => m.id === pageId)
+      if (item) {
+        window.history.pushState({}, '', item.path)
+        document.title = pageId === 'fund' ? '基金净值查询 - Life Tracker' : '世界遗产 - Life Tracker'
+      }
+    }
+
+    // 处理浏览器前进后退
+    window.addEventListener('popstate', () => {
+      const path = window.location.pathname
+      const item = menuItems.find(m => m.path === path)
+      if (item) {
+        currentPage.value = item.id
+      }
+    })
+
+    // 初始化时检查 URL
+    const initFromURL = () => {
+      const path = window.location.pathname
+      const item = menuItems.find(m => m.path === path)
+      if (item) {
+        currentPage.value = item.id
+        document.title = item.id === 'fund' ? '基金净值查询 - Life Tracker' : '世界遗产 - Life Tracker'
+      }
+    }
+
+    initFromURL()
+
     return {
-      // 共享状态
-      sites, loading, pagination, byCategory, filters, currentPage,
-      countries, categories, years, visitYears,
-      stats,
-      viewMode,
-      showDatePicker, showUnvisitConfirm, selectedSite,
-      showImportDialog,
-      // 方法
-      handleFilterChange,
-      handleReset,
-      onSearch,
-      handleExport,
-      toggleVisit,
-      confirmVisit,
-      confirmUnvisit,
-      switchView,
-      onImportComplete
+      currentPage,
+      menuItems,
+      currentPageComponent,
+      switchPage
     }
   }
 }
 </script>
 
-<!-- 全局样式：防止弹窗导致页面抖动 -->
+<!-- 全局样式 -->
 <style>
 html, body {
   overflow-y: scroll !important;
   margin-right: calc(100vw - 100%);
+}
+
+* {
+  box-sizing: border-box;
+}
+
+:root {
+  --primary-color: #667eea;
+  --success-color: #67c23a;
+  --warning-color: #e6a23c;
+  --danger-color: #f56c6c;
+  --info-color: #909399;
+  --dark-text: #303133;
+  --border-color: #e4e7ed;
+  --bg-color: #f5f7fa;
+}
+
+.card {
+  background: white;
+  border-radius: 12px;
+  padding: 24px;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.08);
+}
+
+.container {
+  max-width: 1400px;
+  margin: 0 auto;
+  padding: 0 24px;
+}
+
+.grid {
+  display: grid;
+  gap: 20px;
+}
+
+.grid-3 {
+  grid-template-columns: repeat(auto-fill, minmax(320px, 1fr));
+}
+
+.badge {
+  display: inline-block;
+  padding: 2px 8px;
+  border-radius: 4px;
+  font-size: 12px;
+  font-weight: 500;
+}
+
+.badge-primary {
+  background: var(--bg-color);
+  color: var(--dark-text);
+}
+
+.el-table {
+  border-radius: 12px;
+  overflow: hidden;
+}
+
+.el-table th {
+  background: #f8f9fa !important;
 }
 </style>
 
@@ -180,8 +170,62 @@ html, body {
   background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
 }
 
-.app-main {
+.main-nav {
+  background: white;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.1);
+  position: sticky;
+  top: 0;
+  z-index: 100;
+}
+
+.nav-container {
+  max-width: 1400px;
+  margin: 0 auto;
+  padding: 0 24px;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  height: 70px;
+}
+
+.nav-brand h1 {
+  font-size: 24px;
+  color: var(--primary-color);
+  margin: 0;
+}
+
+.nav-menu {
+  display: flex;
+  gap: 8px;
+}
+
+.nav-item {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 20px;
+  border-radius: 8px;
+  text-decoration: none;
+  color: var(--dark-text);
+  font-weight: 500;
+  transition: all 0.3s ease;
+  cursor: pointer;
+  border: none;
+  background: none;
+}
+
+.nav-item:hover {
+  background: var(--bg-color);
+  color: var(--primary-color);
+}
+
+.nav-item.active {
+  background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+  color: white;
+}
+
+.main-content {
   flex: 1;
-  padding-bottom: 40px;
+  padding: 24px 0;
 }
 </style>

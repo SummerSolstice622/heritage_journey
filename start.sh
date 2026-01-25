@@ -8,21 +8,15 @@ cd "$SCRIPT_DIR"
 echo "🚀 启动世界遗产浏览器..."
 echo ""
 
-# 检查是否已有数据库
-if [ ! -f "heritage.db" ]; then
-    echo "📊 数据库不存在，正在创建并导入数据..."
-    ./.venv/bin/python import_data.py
-    echo ""
-fi
-
 # 启动后端 (FastAPI + Uvicorn)
 echo "🔧 启动后端服务 (FastAPI) - http://localhost:5001"
-.venv/bin/uvicorn backend.main:app --host 127.0.0.1 --port 5001 --reload &
+venv/bin/uvicorn backend.main:app --host 127.0.0.1 --port 5001 --reload &
 BACKEND_PID=$!
 
 sleep 3
 
 # 启动前端
+lsof -ti:5173 | xargs kill -9 2>/dev/null; echo "5173 port killed"
 echo "🎨 启动前端开发服务 (Vite) - http://localhost:5173"
 cd frontend && npm run dev &
 FRONTEND_PID=$!

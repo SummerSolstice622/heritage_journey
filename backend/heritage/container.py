@@ -16,8 +16,8 @@ class AppContainer:
     def __init__(self):
         self._initialized = False
 
-    def initialize(self):
-        """初始化所有依赖"""
+    async def initialize(self):
+        """异步初始化所有依赖"""
         if self._initialized:
             return
 
@@ -48,6 +48,10 @@ class AppContainer:
         self.heritage_manager.init_cache()
 
         self._initialized = True
+
+    async def close(self):
+        """关闭容器"""
+        self._initialized = False
 
 
 # 全局容器实例

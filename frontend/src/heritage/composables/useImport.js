@@ -1,5 +1,5 @@
 import { ref } from 'vue'
-import { importAPI } from '../api'
+import { importAPI } from '../../api'
 
 export function useImport() {
   const analyzing = ref(false)

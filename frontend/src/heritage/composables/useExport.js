@@ -1,4 +1,4 @@
-import { heritageAPI } from '../api'
+import { heritageAPI } from '../../api'
 
 export function useExport() {
   const exportSites = async (filters) => {
