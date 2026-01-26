@@ -3,22 +3,47 @@
 所有路由以 /fund 为前缀
 """
 import tempfile
+from typing import Optional
 
 from fastapi import APIRouter, HTTPException, Query
 from fastapi.responses import FileResponse
+from pydantic import BaseModel
 
-from backend.fund.excel_utils import export_funds_to_excel
-from backend.fund.exceptions import (FundAPIError, FundException,
+from backend.fund.utils.excel_exporter import export_funds_to_excel
+from backend.fund.core.exceptions import (FundAPIError, FundException,
                                       FundNotFoundError)
 from backend.fund.manager import get_manager
-from backend.fund.return_calculator import (
+from backend.fund.utils.return_calculator import (
     calculate_period_return,
-    batch_calculate_period_return,
+    calculate_multiple_funds_return as batch_calculate_period_return,
     get_year_date_range,
     get_month_date_range
 )
+from backend.fund.db.sqlite_db import SQLiteHoldingDB, SQLiteSnapshotDB
+from backend.fund.db.base import FundHolding, HoldingSnapshot
 
 router = APIRouter(prefix="/fund", tags=["基金管理"])
+
+# 初始化数据库
+holding_db = SQLiteHoldingDB()
+snapshot_db = SQLiteSnapshotDB()
+
+
+class HoldingCreate(BaseModel):
+    """创建持有基金请求"""
+    fund_code: str
+    fund_name: str = ""
+    shares: float
+    cost_price: float
+    purchase_date: str = ""
+
+
+class HoldingUpdate(BaseModel):
+    """更新持有基金请求"""
+    fund_name: Optional[str] = None
+    shares: Optional[float] = None
+    cost_price: Optional[float] = None
+    purchase_date: Optional[str] = None
 
 
 @router.get("/health")
@@ -303,3 +328,152 @@ async def export_funds(
         import traceback
         traceback.print_exc()
         raise HTTPException(status_code=500, detail=f"导出失败: {str(e)}")
+
+
+# ========== 持有基金相关 API ==========
+
+
+@router.get("/holdings")
+async def get_holdings():
+    """获取所有持有基金列表"""
+    try:
+        holdings = holding_db.get_all_holdings()
+        
+        # 获取最新净值信息
+        manager = await get_manager()
+        result = []
+        for h in holdings:
+            holding_dict = h.to_dict()
+            # 尝试获取最新净值
+            try:
+                nav_result = await manager.get_fund_nav(h.fund_code)
+                holding_dict['last_nav'] = nav_result.get('last_nav')
+                holding_dict['last_nav_date'] = nav_result.get('last_nav_date')
+                # 计算市值和盈亏
+                if holding_dict['last_nav']:
+                    holding_dict['current_value'] = holding_dict['last_nav'] * h.shares
+                    holding_dict['cost_value'] = h.cost_price * h.shares
+                    holding_dict['profit'] = holding_dict['current_value'] - holding_dict['cost_value']
+                    holding_dict['profit_rate'] = (holding_dict['profit'] / holding_dict['cost_value'] * 100) if holding_dict['cost_value'] > 0 else 0
+            except:
+                holding_dict['last_nav'] = None
+                holding_dict['current_value'] = 0
+                holding_dict['profit'] = 0
+                holding_dict['profit_rate'] = 0
+            
+            result.append(holding_dict)
+        
+        # 计算汇总
+        total_value = sum(h.get('current_value', 0) or 0 for h in result)
+        total_cost = sum(h.get('cost_value', 0) or 0 for h in result)
+        total_profit = total_value - total_cost
+        total_profit_rate = (total_profit / total_cost * 100) if total_cost > 0 else 0
+        
+        return {
+            "success": True,
+            "data": result,
+            "summary": {
+                "total_value": round(total_value, 2),
+                "total_cost": round(total_cost, 2),
+                "total_profit": round(total_profit, 2),
+                "total_profit_rate": round(total_profit_rate, 2)
+            }
+        }
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=f"获取持有基金失败: {str(e)}")
+
+
+@router.post("/holdings")
+async def add_holding(request: HoldingCreate):
+    """新增持有基金"""
+    try:
+        # 检查是否已存在
+        existing = holding_db.get_holding_by_code(request.fund_code)
+        if existing:
+            raise HTTPException(status_code=400, detail="该基金已在持有列表中")
+        
+        # 如果没有提供基金名称，从缓存获取
+        fund_name = request.fund_name
+        if not fund_name:
+            manager = await get_manager()
+            try:
+                nav_result = await manager.get_fund_nav(request.fund_code)
+                fund_name = nav_result.get('name', request.fund_code)
+            except:
+                fund_name = request.fund_code
+        
+        holding = FundHolding(
+            fund_code=request.fund_code,
+            fund_name=fund_name,
+            shares=request.shares,
+            cost_price=request.cost_price,
+            purchase_date=request.purchase_date
+        )
+        
+        holding_id = holding_db.add_holding(holding)
+        return {"success": True, "id": holding_id, "message": "添加成功"}
+    except HTTPException:
+        raise
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=f"添加持有基金失败: {str(e)}")
+
+
+@router.put("/holdings/{holding_id}")
+async def update_holding(holding_id: int, request: HoldingUpdate):
+    """更新持有基金"""
+    try:
+        holdings = holding_db.get_all_holdings()
+        existing = next((h for h in holdings if h.id == holding_id), None)
+        if not existing:
+            raise HTTPException(status_code=404, detail="持有记录不存在")
+        
+        # 更新字段
+        if request.fund_name is not None:
+            existing.fund_name = request.fund_name
+        if request.shares is not None:
+            existing.shares = request.shares
+        if request.cost_price is not None:
+            existing.cost_price = request.cost_price
+        if request.purchase_date is not None:
+            existing.purchase_date = request.purchase_date
+        
+        success = holding_db.update_holding(existing)
+        if success:
+            return {"success": True, "message": "更新成功"}
+        else:
+            raise HTTPException(status_code=500, detail="更新失败")
+    except HTTPException:
+        raise
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=f"更新持有基金失败: {str(e)}")
+
+
+@router.delete("/holdings/{holding_id}")
+def delete_holding(holding_id: int):
+    """删除持有基金"""
+    try:
+        success = holding_db.delete_holding(holding_id)
+        if success:
+            return {"success": True, "message": "删除成功"}
+        else:
+            raise HTTPException(status_code=404, detail="持有记录不存在")
+    except HTTPException:
+        raise
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=f"删除持有基金失败: {str(e)}")
+
+
+@router.get("/holdings/snapshots")
+def get_holding_snapshots(
+    start_date: str = Query("", description="开始日期"),
+    end_date: str = Query("", description="结束日期")
+):
+    """获取持仓快照（用于折线图）"""
+    try:
+        snapshots = snapshot_db.get_snapshots(start_date, end_date)
+        return {
+            "success": True,
+            "data": [s.to_dict() for s in snapshots]
+        }
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=f"获取快照失败: {str(e)}")

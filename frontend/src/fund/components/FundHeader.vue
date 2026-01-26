@@ -45,8 +45,8 @@ export default {
     })
 
     const pageSubtitle = computed(() => {
-      if (props.pageType === 'exchange') return 'LOF / ETF 联接基金'
-      if (props.pageType === 'otc') return '普通场外 QDII 指数基金'
+      if (props.pageType === 'exchange') return 'ETF 指数基金'
+      if (props.pageType === 'otc') return '普通场外指数基金'
       return 'QDII 指数基金行情'
     })
 

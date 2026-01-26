@@ -79,21 +79,21 @@ class FundBasicBuilder:
                 self.fund.share_class = "B"
             else:
                 self.fund.share_class = "A"
-        elif name.endswith("D") or "(D)" in name or "D类" in name:
+        elif self._has_share_class(name, "D"):
             self.fund.share_class = "D"
-        elif name.endswith("B") or "(B)" in name or "B类" in name:
+        elif self._has_share_class(name, "B"):
             self.fund.share_class = "B"
-        elif name.endswith("F") or "(F)" in name or "F类" in name:
+        elif self._has_share_class(name, "F"):
             self.fund.share_class = "F"
-        elif name.endswith("H") or "(H)" in name or "H类" in name:
+        elif self._has_share_class(name, "H"):
             self.fund.share_class = "H"
-        elif name.endswith("A") or "(A)" in name or "A类" in name or "A1" in name:
+        elif self._has_share_class(name, "A") or "A1" in name:
             self.fund.share_class = "A"
-        elif name.endswith("C") or "(C)" in name or "C类" in name or "C2" in name:
+        elif self._has_share_class(name, "C") or "C2" in name:
             self.fund.share_class = "C"
-        elif name.endswith("E") or "(E)" in name or "E类" in name:
+        elif self._has_share_class(name, "E"):
             self.fund.share_class = "E"
-        elif name.endswith("I") or "(I)" in name or "I类" in name:
+        elif self._has_share_class(name, "I"):
             self.fund.share_class = "I"
         else:
             self.fund.share_class = "A"  # 默认A类
@@ -109,6 +109,24 @@ class FundBasicBuilder:
         
         # 7. 是否联接基金
         self.fund.is_feeder = "联接" in name or "link" in name_lower
+    
+    def _has_share_class(self, name: str, class_letter: str) -> bool:
+        """
+        判断基金名称是否包含特定的份额类别
+        支持以下格式：
+        - 以字母结尾（如"基金A"）
+        - 括号格式（如"(A)"、"（A）"）
+        - 类别格式（如"A类"）
+        - 紧跟货币类型（如"D人民币"、"A美元"）
+        """
+        import re
+        # 匹配以下模式：
+        # 1. 名称以该字母结尾
+        # 2. (A) 或 （A）格式
+        # 3. A类 格式
+        # 4. A人民币、A美元 格式（字母紧跟货币）
+        pattern = rf'(?:^|[^A-Za-z]){class_letter}(?:$|[人美]|类|\)|）)'
+        return bool(re.search(pattern, name))
 
     def build(self) -> Fund:
         """返回构建好的 Fund 对象"""
@@ -175,19 +193,33 @@ class FundDetailBuilder:
                 except (ValueError, TypeError):
                     pass
 
-        # 4. 提取最新净值
+        # 5. 提取成立时间 - 优先从净值数据获取（最早净值为1.0的日期）
+        # 6. 提取最新净值
         nav_match = re.search(r'Data_netWorthTrend\s*=\s*(\[.*?\]);', text, re.DOTALL)
         if nav_match:
             try:
                 nav_data = json.loads(nav_match.group(1))
                 if nav_data:
+                    # 获取最新净值
                     latest = nav_data[-1]
                     self.fund.last_nav = latest.get('y')
                     self.fund.last_nav_date = datetime.fromtimestamp(
                         latest['x'] / 1000
                     ).strftime('%Y-%m-%d')
+                    
+                    # 获取成立时间：最早的一条净值数据（通常净值为1.0）
+                    first = nav_data[0]
+                    self.fund.establish_date = datetime.fromtimestamp(
+                        first['x'] / 1000
+                    ).strftime('%Y-%m-%d')
             except (json.JSONDecodeError, KeyError, IndexError, TypeError):
                 pass
+        
+        # 如果没有从净值获取到成立时间，尝试从 fS_date 获取
+        if not self.fund.establish_date:
+            date_match = re.search(r'fS_date\s*=\s*"([^"]+)"', text)
+            if date_match:
+                self.fund.establish_date = date_match.group(1)
 
         return self.fund
 

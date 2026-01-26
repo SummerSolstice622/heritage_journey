@@ -53,6 +53,7 @@ class Fund:
 
     # === 详情信息（从第二个接口获取）===
     fund_rate: Optional[float] = None    # 基金费率
+    establish_date: Optional[str] = None # 成立时间
     return_1y: Optional[float] = None    # 近1年收益率
     return_6m: Optional[float] = None    # 近6月收益率
     return_3m: Optional[float] = None    # 近3月收益率
@@ -77,6 +78,7 @@ class Fund:
             "currency": self.currency,
             "is_feeder": self.is_feeder,
             "fund_rate": self.fund_rate,
+            "establish_date": self.establish_date,
             "last_nav": self.last_nav,
             "last_nav_date": self.last_nav_date,
             "returns": {

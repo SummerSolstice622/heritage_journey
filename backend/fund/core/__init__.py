@@ -1,14 +1,27 @@
-"""
-Fund 核心模块
-"""
-from .manager import FundManager, get_manager
+# 核心模块
+from .models import Fund, NetWorth
+from .exceptions import (
+    FundException,
+    FundNotFoundError,
+    FundAPIError,
+    FundCacheError,
+    FundDataError,
+    FundExportError,
+)
 from .cache import FundCache, FundDetailCache
-from .container import FundContainer
+from .builder import FundBasicBuilder, FundDetailBuilder
 
 __all__ = [
-    'FundManager',
-    'get_manager',
+    'Fund',
+    'NetWorth',
+    'FundException',
+    'FundNotFoundError',
+    'FundAPIError',
+    'FundCacheError',
+    'FundDataError',
+    'FundExportError',
     'FundCache',
     'FundDetailCache',
-    'FundContainer',
+    'FundBasicBuilder',
+    'FundDetailBuilder',
 ]

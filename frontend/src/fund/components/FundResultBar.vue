@@ -8,16 +8,53 @@
         </template>
       </span>
     </div>
-    <div class="time-label">收益率统计</div>
+    <div class="result-actions">
+      <el-radio-group v-model="localViewMode" @change="onViewChange" size="small">
+        <el-radio-button label="default">
+          <el-icon><List /></el-icon>
+          默认视图
+        </el-radio-button>
+        <el-radio-button label="custom">
+          <el-icon><TrendCharts /></el-icon>
+          自定义收益
+        </el-radio-button>
+      </el-radio-group>
+      <el-button type="success" @click="$emit('export')" size="small">
+        <el-icon><Download /></el-icon>
+        导出
+      </el-button>
+    </div>
   </div>
 </template>
 
 <script>
+import { ref, watch } from 'vue'
+import { List, TrendCharts, Download } from '@element-plus/icons-vue'
+
 export default {
   name: 'FundResultBar',
+  components: { List, TrendCharts, Download },
   props: {
     pagination: { type: Object, default: null },
-    stats: { type: Object, default: null }
+    stats: { type: Object, default: null },
+    viewMode: { type: String, default: 'default' }
+  },
+  emits: ['update:viewMode', 'export'],
+  setup(props, { emit }) {
+    const localViewMode = ref(props.viewMode)
+
+    watch(() => props.viewMode, (val) => {
+      localViewMode.value = val
+    })
+
+    const onViewChange = (val) => {
+      emit('update:viewMode', val)
+    }
+
+    return {
+      localViewMode,
+      onViewChange
+    }
   }
 }
 </script>
@@ -42,8 +79,15 @@ export default {
   margin-left: 4px;
 }
 
-.time-label {
-  font-size: 14px;
-  color: #718096;
+.result-actions {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+:deep(.el-radio-button__inner) {
+  display: flex;
+  align-items: center;
+  gap: 4px;
 }
 </style>

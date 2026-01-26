@@ -54,6 +54,7 @@ export default {
     // 简单的 Markdown 渲染
     const renderedContent = computed(() => {
       let html = content.value
+      // 先处理单个换行符，转为 <br>
       // 标题
       html = html.replace(/^### (.+)$/gm, '<h4>$1</h4>')
       html = html.replace(/^## (.+)$/gm, '<h3>$1</h3>')
@@ -63,12 +64,15 @@ export default {
       // 列表
       html = html.replace(/^- (.+)$/gm, '<li>$1</li>')
       html = html.replace(/^(\d+)\. (.+)$/gm, '<li>$2</li>')
-      // 段落
-      html = html.replace(/\n\n/g, '</p><p>')
-      html = `<p>${html}</p>`
-      html = html.replace(/<p><\/p>/g, '')
       // 包裹列表
       html = html.replace(/(<li>.+<\/li>\n?)+/g, '<ul>$&</ul>')
+      // 单个换行转为 <br>，双换行转为段落
+      html = html.replace(/\n\n+/g, '</p><p>')
+      html = html.replace(/\n/g, '<br>')
+      html = `<p>${html}</p>`
+      html = html.replace(/<p><\/p>/g, '')
+      html = html.replace(/<p><br>/g, '<p>')
+      html = html.replace(/<br><\/p>/g, '</p>')
       return html
     })
     
@@ -172,8 +176,9 @@ export default {
 }
 
 .content-container {
-  line-height: 1.8;
+  line-height: 1.6;
   color: #303133;
+  font-size: 13px;
 }
 
 .markdown-content :deep(h2),
@@ -184,15 +189,15 @@ export default {
 }
 
 .markdown-content :deep(h2) {
-  font-size: 18px;
+  font-size: 15px;
 }
 
 .markdown-content :deep(h3) {
-  font-size: 16px;
+  font-size: 14px;
 }
 
 .markdown-content :deep(h4) {
-  font-size: 14px;
+  font-size: 13px;
 }
 
 .markdown-content :deep(p) {
@@ -209,7 +214,8 @@ export default {
 }
 
 .markdown-content :deep(strong) {
-  color: #6366f1;
+  font-weight: normal;
+  color: inherit;
 }
 
 .typing-cursor {

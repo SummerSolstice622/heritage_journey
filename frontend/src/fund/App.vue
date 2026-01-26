@@ -1,11 +1,14 @@
 <template>
   <div class="fund-page">
-    <!-- 顶部导航 -->
-    <FundHeader :stats="stats" :page-type="pageType" />
-
     <!-- 主要内容 -->
     <main class="page-main">
       <div class="container">
+        <!-- 页面标题 -->
+        <div class="page-header">
+          <h1>{{ isExchange ? '场内基金' : '场外基金' }}</h1>
+          <p class="page-desc">{{ isExchange ? 'ETF 指数基金实时净值' : '场外指数基金实时净值' }}</p>
+        </div>
+
         <!-- 过滤控件 -->
         <FundFilterBar
           :indices="indices"
@@ -16,70 +19,71 @@
           :hide-fund-type="isExchange"
           :hide-category="isExchange"
           :hide-currency="isExchange"
-          :period-return-loading="periodReturnLoading"
-          :has-period-return="!!periodReturnLabel"
           @filter-change="handleFilterChange"
           @reset="handleReset"
           @export="handleExport"
-          @calculate-period-return="handleCalculatePeriodReturn"
-          @clear-period-return="handleClearPeriodReturn"
         />
 
-        <!-- 结果统计 -->
+        <!-- 结果统计和视图切换 -->
         <FundResultBar
           :pagination="pagination"
           :stats="stats"
+          v-model:view-mode="viewMode"
+          @export="handleExport"
         />
 
-        <!-- 基金表格 -->
-        <FundTable
-          :funds="fundsWithPeriodReturn"
-          :loading="loading"
-          :sort-by="filters.sortBy"
-          :sort-order="filters.sortOrder"
-          :hide-fund-type="isExchange"
-          :hide-category="isExchange"
-          :hide-currency="isExchange"
-          :period-return-label="periodReturnLabel"
-          @sort="handleSort"
-        />
+        <!-- 默认视图：基金表格 -->
+        <template v-if="viewMode === 'default'">
+          <FundTable
+            :funds="funds"
+            :loading="loading"
+            :sort-by="filters.sortBy"
+            :sort-order="filters.sortOrder"
+            :hide-fund-type="isExchange"
+            :hide-category="isExchange"
+            :hide-currency="isExchange"
+            @sort="handleSort"
+          />
 
-        <!-- 分页 -->
-        <FundPaginationBar
-          v-model="currentPage"
-          :pagination="pagination"
-        />
+          <!-- 分页 -->
+          <FundPaginationBar
+            v-model="currentPage"
+            :pagination="pagination"
+          />
+        </template>
+
+        <!-- 自定义收益视图 -->
+        <template v-else>
+          <CustomReturnView
+            :funds="funds"
+            :is-exchange="isExchange"
+          />
+        </template>
       </div>
     </main>
-
-    <!-- 底部 -->
-    <FundFooter />
   </div>
 </template>
 
 <script>
 import { ref, computed, onMounted, reactive, watch } from 'vue'
-import FundHeader from './components/FundHeader.vue'
 import FundFilterBar from './components/FundFilterBar.vue'
 import FundResultBar from './components/FundResultBar.vue'
 import FundTable from './components/FundTable.vue'
-import FundFooter from './components/FundFooter.vue'
 import FundPaginationBar from './components/FundPaginationBar.vue'
+import CustomReturnView from './components/CustomReturnView.vue'
 
 import { useFunds } from './composables/useFunds'
 import { useFilterOptions } from './composables/useFilterOptions'
 import { useExport } from './composables/useExport'
-import { fundAPI } from '../api'
 
 export default {
   name: 'FundApp',
   components: {
-    FundHeader,
     FundFilterBar,
     FundResultBar,
     FundTable,
-    FundFooter,
-    FundPaginationBar
+    FundPaginationBar,
+    CustomReturnView
   },
   props: {
     pageType: {
@@ -100,24 +104,19 @@ export default {
     // 是否是场内基金页面
     const isExchange = computed(() => props.pageType === 'exchange')
 
-    // 自定义时间段收益率
-    const periodReturnLoading = ref(false)
-    const periodReturnLabel = ref('')
-    const periodReturnData = ref({})  // { fundCode: returnRate }
-
-    // 带有时间段收益率的基金列表
-    const fundsWithPeriodReturn = computed(() => {
-      if (!periodReturnLabel.value) {
-        return funds.value
-      }
-      return funds.value.map(fund => ({
-        ...fund,
-        period_return: periodReturnData.value[fund.code]
-      }))
-    })
+    // 视图模式: 'default' | 'custom'
+    const viewMode = ref('default')
 
     // 监听 pageType 变化，重新设置筛选条件
     watch(() => props.pageType, (newType) => {
+      // 完全重置筛选条件为默认值
+      filters.indexNames = ['纳斯达克100']  // 重置为默认指数
+      filters.search = ''
+      filters.sortBy = 'name'
+      filters.sortOrder = 'asc'
+      filters.isFeeder = ''
+      viewMode.value = 'default'
+      
       if (newType === 'exchange') {
         filters.fundType = '场内'
         filters.category = ''
@@ -128,8 +127,6 @@ export default {
         filters.currency = '人民币'
       }
       currentPage.value = 1
-      periodReturnLabel.value = ''
-      periodReturnData.value = {}
       
       // 重新加载筛选选项
       const fundTypeParam = newType === 'exchange' ? '场内' : 'LOF,场外'
@@ -151,72 +148,36 @@ export default {
     // 重置筛选
     const handleReset = () => {
       currentPage.value = 1
-      periodReturnLabel.value = ''
-      periodReturnData.value = {}
+      viewMode.value = 'default'
       resetAndFetch(props.pageType)
+      
+      // 重置后同步筛选选项
+      const fundTypeParam = props.pageType === 'exchange' ? '场内' : 'LOF,场外'
+      fetchFilterOptions(fundTypeParam).then(() => {
+        updateFilters(filters)
+      })
     }
 
     // 排序
     const handleSort = (sortBy, sortOrder) => {
-      // period_return 是前端计算的字段，需要在前端排序
-      if (sortBy === 'period_return') {
-        // 在前端对 fundsWithPeriodReturn 排序
-        const sorted = [...funds.value].sort((a, b) => {
-          const aValue = periodReturnData.value[a.code]
-          const bValue = periodReturnData.value[b.code]
-          // 把 undefined/null 放到最后
-          if (aValue === undefined || aValue === null) return 1
-          if (bValue === undefined || bValue === null) return -1
-          return sortOrder === 'asc' ? aValue - bValue : bValue - aValue
-        })
-        funds.value = sorted
-      } else {
-        filters.sortBy = sortBy
-        filters.sortOrder = sortOrder
-        fetchFunds(props.pageType)
-      }
+      filters.sortBy = sortBy
+      filters.sortOrder = sortOrder
+      fetchFunds(props.pageType)
     }
 
-    // 导出
+    // 导出 - 根据页面类型确定默认筛选条件
     const handleExport = () => {
-      doExport(filters)
-    }
-
-    // 计算时间段收益率
-    const handleCalculatePeriodReturn = async (params) => {
-      const { startDate, endDate, label } = params
-      periodReturnLoading.value = true
-      periodReturnLabel.value = label
-
-      try {
-        const fundCodes = funds.value.map(f => f.code)
-        if (fundCodes.length === 0) {
-          periodReturnData.value = {}
-          return
+      const exportFilters = { ...filters }
+      // 如果 fundType 为空，根据页面类型设置默认值
+      if (!exportFilters.fundType) {
+        if (props.pageType === 'exchange') {
+          exportFilters.fundType = '场内'
+        } else {
+          exportFilters.fundType = 'LOF,场外'
         }
-
-        const response = await fundAPI.getBatchPeriodReturn(fundCodes, startDate, endDate)
-        if (response.data.success) {
-          const data = {}
-          for (const [code, result] of Object.entries(response.data.data)) {
-            if (result.success) {
-              data[code] = result.return_rate
-            }
-          }
-          periodReturnData.value = data
-        }
-      } catch (error) {
-        console.error('计算收益率失败:', error)
-        periodReturnData.value = {}
-      } finally {
-        periodReturnLoading.value = false
       }
-    }
-
-    // 清除时间段收益率
-    const handleClearPeriodReturn = () => {
-      periodReturnLabel.value = ''
-      periodReturnData.value = {}
+      // 传入当前显示的基金数据
+      doExport(exportFilters, funds.value)
     }
 
     // 初始化
@@ -245,22 +206,50 @@ export default {
       funds, loading, pagination, stats,
       indices, fundTypes, categories, currencies, filters, currentPage,
       isExchange,
-      periodReturnLoading,
-      periodReturnLabel,
-      fundsWithPeriodReturn,
+      viewMode,
       handleFilterChange,
       handleReset,
       handleSort,
-      handleExport,
-      handleCalculatePeriodReturn,
-      handleClearPeriodReturn
+      handleExport
     }
   }
 }
 </script>
 
 <style scoped>
+.fund-page {
+  padding: 24px;
+  background: #f8fafc;
+  min-height: calc(100vh - 60px);
+}
+
 .page-main {
   padding-bottom: 40px;
+}
+
+.container {
+  background: white;
+  border-radius: 12px;
+  padding: 24px;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.1);
+}
+
+.page-header {
+  margin-bottom: 24px;
+  padding-bottom: 16px;
+  border-bottom: 1px solid #e2e8f0;
+}
+
+.page-header h1 {
+  font-size: 24px;
+  font-weight: 600;
+  color: #1e293b;
+  margin: 0 0 4px 0;
+}
+
+.page-desc {
+  font-size: 14px;
+  color: #64748b;
+  margin: 0;
 }
 </style>

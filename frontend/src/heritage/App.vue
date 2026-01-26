@@ -3,6 +3,9 @@
     <!-- 顶部导航 -->
     <AppHeader 
       :stats="stats" 
+      title="遗产列表"
+      subtitle="探索全球文化遗产与自然遗产"
+      :show-actions="true"
       @open-import="showImportDialog = true" 
       @open-settings="showSettingsDialog = true"
     />
@@ -73,16 +76,12 @@
       v-model="showSettingsDialog"
       @settings-change="onSettingsChange"
     />
-
-    <!-- 底部 -->
-    <AppFooter />
   </div>
 </template>
 
 <script>
 import { ref, reactive, onMounted } from 'vue'
 import AppHeader from './components/AppHeader.vue'
-import AppFooter from './components/AppFooter.vue'
 import FilterBar from './components/common/FilterBar.vue'
 import ResultBar from './components/common/ResultBar.vue'
 import SiteView from './components/SiteView.vue'
@@ -102,7 +101,6 @@ export default {
   name: 'HeritageApp',
   components: {
     AppHeader,
-    AppFooter,
     FilterBar,
     ResultBar,
     SiteView,
@@ -231,10 +229,19 @@ export default {
 
 <style scoped>
 .heritage-page {
-  /* 页面容器样式 */
+  padding: 24px;
+  background: #f8fafc;
+  min-height: calc(100vh - 60px);
 }
 
 .page-main {
   padding-bottom: 40px;
+}
+
+.container {
+  background: white;
+  border-radius: 12px;
+  padding: 24px;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.1);
 }
 </style>

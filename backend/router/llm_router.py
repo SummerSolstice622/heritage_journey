@@ -5,7 +5,12 @@ from fastapi import APIRouter, HTTPException
 from fastapi.responses import StreamingResponse
 from pydantic import BaseModel
 
-from ..llm import ask_about_heritage, get_llm_client
+from ..llm import (
+    ask_about_heritage, 
+    get_llm_client,
+    FUND_SYSTEM_PROMPT,
+    FUND_PROMPT_TEMPLATE,
+)
 
 router = APIRouter(prefix="/llm", tags=["LLM"])
 
@@ -14,6 +19,12 @@ class HeritageChatRequest(BaseModel):
     """世界遗产聊天请求"""
     name: str
     country: str
+
+
+class FundChatRequest(BaseModel):
+    """基金聊天请求"""
+    code: str
+    name: str
 
 
 class ChatRequest(BaseModel):
@@ -65,6 +76,33 @@ async def general_chat(request: ChatRequest):
         client = get_llm_client()
         result = await client.chat(request.prompt, request.system_prompt)
         return {"success": True, "content": result}
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=str(e))
+
+
+@router.post("/fund/chat/stream")
+async def chat_about_fund_stream(request: FundChatRequest):
+    """
+    询问关于基金的信息（流式）
+    """
+    try:
+        async def generate():
+            client = get_llm_client()
+            prompt = FUND_PROMPT_TEMPLATE.format(code=request.code, name=request.name)
+            
+            generator = await client.chat_stream(prompt, FUND_SYSTEM_PROMPT)
+            async for chunk in generator:
+                yield f"data: {chunk}\n\n"
+            yield "data: [DONE]\n\n"
+
+        return StreamingResponse(
+            generate(),
+            media_type="text/event-stream",
+            headers={
+                "Cache-Control": "no-cache",
+                "Connection": "keep-alive"
+            }
+        )
     except Exception as e:
         raise HTTPException(status_code=500, detail=str(e))
 

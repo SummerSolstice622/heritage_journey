@@ -5,8 +5,8 @@ Fund 模块缓存层
 from datetime import datetime, timedelta
 from typing import Dict, List, Optional, Set
 
-from ..exceptions import FundCacheError, FundNotFoundError
-from ..models import Fund
+from .exceptions import FundNotFoundError
+from .models import Fund
 
 
 class FundCache:

@@ -4,11 +4,11 @@
 import asyncio
 from typing import Dict, List, Optional
 
-from ..builder import FundDetailBuilder
-from ..cache import FundCache, FundDetailCache
-from ..east_money import EastMoneyClient
-from ..exceptions import FundNotFoundError
-from ..models import Fund
+from ..core.builder import FundDetailBuilder
+from ..core.cache import FundCache, FundDetailCache
+from ..api.client import EastMoneyClient
+from ..core.exceptions import FundNotFoundError
+from ..core.models import Fund
 
 
 class FundDetailService:

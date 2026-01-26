@@ -21,9 +21,9 @@ export function useFunds() {
   // 筛选条件 - 指数多选，其他单选
   const filters = reactive({
     indexNames: ['纳斯达克100'],  // 指数名称列表 (多选) - 默认选中纳斯达克100
-    fundType: '场外',          // 基金类型 (单选) - 默认场外
-    category: 'A',             // 份额类别 (单选) - 默认A类
-    currency: '人民币',        // 份额货币 (单选) - 默认人民币
+    fundType: '',              // 基金类型 (单选) - 由 App.vue 根据页面类型设置
+    category: '',              // 份额类别 (单选) - 由 App.vue 根据页面类型设置
+    currency: '',              // 份额货币 (单选) - 由 App.vue 根据页面类型设置
     isFeeder: '',              // 是否联接基金 (''=全部, 'true'=仅联接, 'false'=排除联接)
     search: '',
     sortBy: 'name',

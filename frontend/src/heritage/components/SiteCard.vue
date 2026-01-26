@@ -574,20 +574,20 @@ export default {
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  background: linear-gradient(135deg, #6366f1 0%, #8b5cf6 100%);
-  color: white;
-  border: none;
-  padding: 8px 16px;
-  border-radius: 8px;
+  background: transparent;
+  color: #6366f1;
+  border: 1px solid #d1d5db;
+  padding: 6px 12px;
+  border-radius: 6px;
   cursor: pointer;
-  font-size: 14px;
-  font-weight: 500;
+  font-size: 13px;
+  font-weight: 400;
   transition: all 0.2s;
 }
 
 .ai-info-btn:hover {
-  transform: translateY(-1px);
-  box-shadow: 0 4px 12px rgba(99, 102, 241, 0.3);
+  border-color: #6366f1;
+  background: rgba(99, 102, 241, 0.05);
 }
 
 .ai-icon {
@@ -603,17 +603,19 @@ export default {
 }
 
 .mark-visit-btn {
-  background: var(--success-color);
-  color: white;
-  border: none;
-  padding: 8px 16px;
+  background: transparent;
+  color: var(--success-color);
+  border: 1px solid #d1d5db;
+  padding: 6px 12px;
   border-radius: 6px;
   cursor: pointer;
-  font-size: 14px;
+  font-size: 13px;
+  font-weight: 400;
   transition: all 0.2s;
 }
 
 .mark-visit-btn:hover {
-  opacity: 0.9;
+  border-color: var(--success-color);
+  background: rgba(16, 185, 129, 0.05);
 }
 </style>
