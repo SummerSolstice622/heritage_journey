@@ -4,8 +4,8 @@
 """
 from typing import Any, Dict, List, Optional
 
-from ..cache import FundCache
-from ..models import (CURRENCY_OPTIONS, FUND_CATEGORY_OPTIONS,
+from ..core.cache import FundCache
+from ..core.models import (CURRENCY_OPTIONS, FUND_CATEGORY_OPTIONS,
                       FUND_TYPE_OPTIONS, INDEX_OPTIONS)
 
 

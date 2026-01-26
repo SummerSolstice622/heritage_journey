@@ -329,3 +329,4 @@ def export_heritage_to_xlsx(heritages: List[WorldHeritage], visit_dates: Dict[in
     ws.freeze_panes = 'A2'  # type: ignore
 
     wb.save(output_path)  # type: ignore
+    wb.close()  # 确保正确关闭工作簿

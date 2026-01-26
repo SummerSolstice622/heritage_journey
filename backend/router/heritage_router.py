@@ -268,6 +268,83 @@ def get_country_stats():
     return {"success": True, "data": stats}
 
 
+@router.get("/visit-stats-by-year")
+def get_visit_stats_by_year():
+    """获取按年份统计的到访数据"""
+    stats = container.heritage_manager.get_visit_stats_by_year()
+    return {"success": True, "data": stats}
+
+
+@router.get("/country-stats/export")
+def export_country_stats():
+    """导出国家统计数据到 Excel 文件"""
+    from openpyxl import Workbook
+    from openpyxl.styles import Font, PatternFill, Alignment, Border, Side
+    from openpyxl.utils import get_column_letter
+    
+    stats = container.heritage_manager.get_country_stats()
+    
+    # 创建工作簿
+    wb = Workbook()
+    ws = wb.active
+    ws.title = "国家统计"
+    
+    # 表头
+    headers = ['国家/地区', '总数', '文化遗产', '自然遗产', '混合遗产', '濒危遗产', '跨国遗产', '已到访', '到访率(%)']
+    
+    # 样式
+    header_font = Font(bold=True, color='FFFFFF', size=11)
+    header_fill = PatternFill(start_color='4F81BD', end_color='4F81BD', fill_type='solid')
+    header_alignment = Alignment(horizontal='center', vertical='center')
+    thin_border = Border(
+        left=Side(style='thin', color='CCCCCC'),
+        right=Side(style='thin', color='CCCCCC'),
+        top=Side(style='thin', color='CCCCCC'),
+        bottom=Side(style='thin', color='CCCCCC')
+    )
+    
+    # 写入表头
+    for col_idx, header in enumerate(headers, 1):
+        cell = ws.cell(row=1, column=col_idx, value=header)
+        cell.font = header_font
+        cell.fill = header_fill
+        cell.alignment = header_alignment
+        cell.border = thin_border
+    
+    # 写入数据
+    for row_idx, stat in enumerate(stats, 2):
+        ws.cell(row=row_idx, column=1, value=stat.get('country', '')).border = thin_border
+        ws.cell(row=row_idx, column=2, value=stat.get('total', 0)).border = thin_border
+        ws.cell(row=row_idx, column=3, value=stat.get('cultural', 0)).border = thin_border
+        ws.cell(row=row_idx, column=4, value=stat.get('natural', 0)).border = thin_border
+        ws.cell(row=row_idx, column=5, value=stat.get('mixed', 0)).border = thin_border
+        ws.cell(row=row_idx, column=6, value=stat.get('danger', 0)).border = thin_border
+        ws.cell(row=row_idx, column=7, value=stat.get('transboundary', 0)).border = thin_border
+        ws.cell(row=row_idx, column=8, value=stat.get('visited', 0)).border = thin_border
+        ws.cell(row=row_idx, column=9, value=stat.get('visited_percent', 0)).border = thin_border
+    
+    # 设置列宽
+    column_widths = [20, 8, 10, 10, 10, 10, 10, 10, 12]
+    for col_idx, width in enumerate(column_widths, 1):
+        ws.column_dimensions[get_column_letter(col_idx)].width = width
+    
+    # 冻结首行
+    ws.freeze_panes = 'A2'
+    
+    # 保存到临时文件
+    with tempfile.NamedTemporaryFile(delete=False, suffix=".xlsx") as tmp:
+        tmp_path = tmp.name
+    
+    wb.save(tmp_path)
+    wb.close()
+    
+    return FileResponse(
+        tmp_path,
+        filename="world_heritage_country_stats.xlsx",
+        media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+    )
+
+
 # ========== 管理端API ==========
 
 

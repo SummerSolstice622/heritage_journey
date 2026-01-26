@@ -3,8 +3,8 @@
 """
 from typing import Any, Dict, List, Optional
 
-from ..cache import FundCache
-from ..models import Fund
+from ..core.cache import FundCache
+from ..core.models import Fund
 
 
 class FundQueryService:

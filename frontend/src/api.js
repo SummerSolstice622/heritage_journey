@@ -56,6 +56,18 @@ export const heritageAPI = {
     return api.get('/heritage/country-stats')
   },
 
+  // 获取按年份统计的到访数据
+  getVisitStatsByYear() {
+    return api.get('/heritage/visit-stats-by-year')
+  },
+
+  // 导出国家统计到 xlsx
+  exportCountryStats() {
+    return api.get('/heritage/country-stats/export', {
+      responseType: 'blob'
+    })
+  },
+
   // 导出遗产列表到 xlsx
   exportSites(params = {}) {
     return api.get('/heritage/export', {

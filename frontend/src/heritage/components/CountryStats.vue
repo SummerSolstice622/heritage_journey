@@ -1,7 +1,12 @@
 <template>
   <div class="heritage-page">
     <!-- 顶部导航 -->
-    <AppHeader :stats="pageStats" />
+    <AppHeader 
+      :stats="pageStats" 
+      title="国家统计"
+      subtitle="各国世界遗产分布统计"
+      :show-actions="false"
+    />
 
     <!-- 主要内容 -->
     <main class="page-main">
@@ -10,6 +15,12 @@
         <div class="result-bar">
           <div class="result-info">
             <span class="result-count">共 <strong>{{ countryStats.length }}</strong> 个国家/地区拥有世界遗产</span>
+          </div>
+          <div class="result-actions">
+            <el-button type="primary" size="small" @click="handleExport">
+              <el-icon><Download /></el-icon>
+              导出Excel
+            </el-button>
           </div>
         </div>
 
@@ -134,23 +145,20 @@
         </div>
       </div>
     </main>
-
-    <!-- 底部 -->
-    <AppFooter />
   </div>
 </template>
 
 <script>
 import { ref, computed, onMounted } from 'vue'
+import { Download } from '@element-plus/icons-vue'
 import AppHeader from './AppHeader.vue'
-import AppFooter from './AppFooter.vue'
 import { heritageAPI } from '../../api'
 
 export default {
   name: 'CountryStats',
   components: {
     AppHeader,
-    AppFooter
+    Download
   },
   setup() {
     const countryStats = ref([])
@@ -160,16 +168,24 @@ export default {
 
     // 为 AppHeader 提供统计数据
     const pageStats = computed(() => {
-      const totalHeritage = countryStats.value.reduce((sum, c) => sum + c.total, 0)
-      const visitedHeritage = countryStats.value.reduce((sum, c) => sum + c.visited, 0)
+      if (!countryStats.value || countryStats.value.length === 0) {
+        return {
+          total_heritage_sites: 0,
+          visited_heritage_sites: 0,
+          total_countries: 0,
+          by_category: { C: 0, N: 0, M: 0 }
+        }
+      }
+      const totalHeritage = countryStats.value.reduce((sum, c) => sum + (c.total || 0), 0)
+      const visitedHeritage = countryStats.value.reduce((sum, c) => sum + (c.visited || 0), 0)
       return {
         total_heritage_sites: totalHeritage,
         visited_heritage_sites: visitedHeritage,
         total_countries: countryStats.value.length,
         by_category: {
-          C: countryStats.value.reduce((sum, c) => sum + c.cultural, 0),
-          N: countryStats.value.reduce((sum, c) => sum + c.natural, 0),
-          M: countryStats.value.reduce((sum, c) => sum + c.mixed, 0)
+          C: countryStats.value.reduce((sum, c) => sum + (c.cultural || 0), 0),
+          N: countryStats.value.reduce((sum, c) => sum + (c.natural || 0), 0),
+          M: countryStats.value.reduce((sum, c) => sum + (c.mixed || 0), 0)
         }
       }
     })
@@ -178,9 +194,10 @@ export default {
       loading.value = true
       try {
         const response = await heritageAPI.getCountryStats()
-        countryStats.value = response.data.data
+        countryStats.value = response.data?.data || []
       } catch (error) {
         console.error('获取国家统计失败:', error)
+        countryStats.value = []
       } finally {
         loading.value = false
       }
@@ -224,6 +241,22 @@ export default {
       return '#909399'
     }
 
+    // 导出Excel
+    const handleExport = async () => {
+      try {
+        const response = await heritageAPI.exportCountryStats()
+        const blob = response.data
+        const url = window.URL.createObjectURL(blob)
+        const link = document.createElement('a')
+        link.href = url
+        link.download = '世界遗产国家统计.xlsx'
+        link.click()
+        window.URL.revokeObjectURL(url)
+      } catch (error) {
+        console.error('导出失败:', error)
+      }
+    }
+
     onMounted(() => {
       fetchCountryStats()
     })
@@ -234,7 +267,8 @@ export default {
       pageStats,
       sortedStats,
       handleSortChange,
-      getProgressColor
+      getProgressColor,
+      handleExport
     }
   }
 }
@@ -242,28 +276,26 @@ export default {
 
 <style scoped>
 .heritage-page {
-  min-height: 100vh;
-  display: flex;
-  flex-direction: column;
+  padding: 24px;
+  background: #f8fafc;
+  min-height: calc(100vh - 60px);
 }
 
 .page-main {
-  flex: 1;
   padding-bottom: 40px;
 }
 
 .container {
-  max-width: 1400px;
-  margin: 0 auto;
-  padding: 0 24px;
+  background: white;
+  border-radius: 12px;
+  padding: 24px;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.1);
 }
 
 .result-bar {
-  background: white;
-  border-radius: 12px;
-  padding: 16px 24px;
-  margin-bottom: 24px;
-  box-shadow: 0 2px 12px rgba(0, 0, 0, 0.06);
+  padding: 16px 0;
+  margin-bottom: 16px;
+  border-bottom: 1px solid #e2e8f0;
 }
 
 .result-info {
@@ -284,10 +316,7 @@ export default {
 }
 
 .stats-table-wrapper {
-  background: white;
-  border-radius: 12px;
-  padding: 16px;
-  box-shadow: 0 4px 20px rgba(0, 0, 0, 0.08);
+  margin-top: 16px;
 }
 
 .count-badge {

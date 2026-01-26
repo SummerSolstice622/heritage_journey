@@ -1,9 +1,31 @@
-"""
-Fund API 客户端模块
-"""
-from .east_money import EastMoneyClient, get_client
+# API 模块
+from .client import EastMoneyClient, get_client
+from .schemas import (
+    BaseResponse,
+    PaginationInfo,
+    FundNavResponseItem,
+    FundResponse,
+    FundWithNavResponse,
+    FundsResponse,
+    FundNavHistoryResponse,
+    FundReturnsResponse,
+    FundFilterRequest,
+    FilterOption,
+    FilterOptionsResponse,
+)
 
 __all__ = [
     'EastMoneyClient',
     'get_client',
+    'BaseResponse',
+    'PaginationInfo',
+    'FundNavResponseItem',
+    'FundResponse',
+    'FundWithNavResponse',
+    'FundsResponse',
+    'FundNavHistoryResponse',
+    'FundReturnsResponse',
+    'FundFilterRequest',
+    'FilterOption',
+    'FilterOptionsResponse',
 ]

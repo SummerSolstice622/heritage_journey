@@ -1,13 +1,26 @@
-"""
-Fund 工具模块
-"""
-from .excel_utils import export_funds_to_excel
-from . import return_calculator
-from .index_config import detect_index_name, load_index_config
+# 工具模块
+from .excel_exporter import FundExcelExporter
+from .return_calculator import (
+    get_fund_nav_history,
+    calculate_return,
+    find_nav_by_date,
+    calculate_period_return,
+    calculate_multiple_funds_return,
+)
+from .index_config import (
+    load_index_config,
+    detect_index_name,
+    get_all_index_names,
+)
 
 __all__ = [
-    'export_funds_to_excel',
-    'return_calculator',
-    'detect_index_name',
+    'FundExcelExporter',
+    'get_fund_nav_history',
+    'calculate_return',
+    'find_nav_by_date',
+    'calculate_period_return',
+    'calculate_multiple_funds_return',
     'load_index_config',
+    'detect_index_name',
+    'get_all_index_names',
 ]

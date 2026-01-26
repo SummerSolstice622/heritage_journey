@@ -122,6 +122,9 @@ class HeritageManager:
     def get_country_stats(self) -> List[Dict[str, Any]]:
         return self._stats_service.get_country_stats()
 
+    def get_visit_stats_by_year(self) -> List[Dict[str, Any]]:
+        return self._stats_service.get_visit_stats_by_year()
+
     # ========== 访问记录操作（委托给 VisitService）==========
     def add_visit(self, unique_number: int, visit_date: str) -> bool:
         return self._visit_service.add_visit(unique_number, visit_date)

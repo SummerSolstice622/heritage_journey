@@ -4,8 +4,8 @@
 """
 from typing import Any, Dict, List, Optional
 
-from .cache import FundCache, FundDetailCache
-from .east_money import EastMoneyClient, get_client
+from .core.cache import FundCache, FundDetailCache
+from .api.client import EastMoneyClient, get_client
 from .services import (
     FundLoaderService, 
     FundQueryService, 

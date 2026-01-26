@@ -1,0 +1,591 @@
+<template>
+  <div class="holdings-page">
+    <div class="main-container">
+      <!-- 页面标题 -->
+      <div class="page-header">
+        <div class="header-left">
+          <h1>我的持有基金</h1>
+          <p class="page-desc">管理和追踪您的基金持仓</p>
+        </div>
+        <el-button type="primary" @click="showAddDialog">
+          <el-icon><Plus /></el-icon>
+          添加基金
+        </el-button>
+      </div>
+
+      <!-- 汇总信息 -->
+      <div class="summary-cards" v-if="summary">
+        <div class="summary-card">
+          <div class="label">总市值</div>
+          <div class="value">¥{{ formatMoney(summary.total_value) }}</div>
+        </div>
+        <div class="summary-card">
+          <div class="label">总成本</div>
+          <div class="value">¥{{ formatMoney(summary.total_cost) }}</div>
+        </div>
+        <div class="summary-card">
+          <div class="label">总盈亏</div>
+          <div class="value" :class="summary.total_profit >= 0 ? 'positive' : 'negative'">
+            {{ summary.total_profit >= 0 ? '+' : '' }}¥{{ formatMoney(summary.total_profit) }}
+          </div>
+        </div>
+        <div class="summary-card">
+          <div class="label">盈亏比例</div>
+          <div class="value" :class="summary.total_profit_rate >= 0 ? 'positive' : 'negative'">
+            {{ summary.total_profit_rate >= 0 ? '+' : '' }}{{ summary.total_profit_rate.toFixed(2) }}%
+          </div>
+        </div>
+      </div>
+
+      <!-- 资产走势图 -->
+      <div class="chart-section">
+        <div class="chart-header">
+          <h3>资产走势</h3>
+          <div class="time-range-selector">
+            <el-radio-group v-model="timeRange" size="small" @change="onTimeRangeChange">
+              <el-radio-button label="1M">近1月</el-radio-button>
+              <el-radio-button label="3M">近3月</el-radio-button>
+              <el-radio-button label="6M">近6月</el-radio-button>
+              <el-radio-button label="1Y">近1年</el-radio-button>
+              <el-radio-button label="custom">自定义</el-radio-button>
+            </el-radio-group>
+            <el-date-picker
+              v-if="timeRange === 'custom'"
+              v-model="customDateRange"
+              type="daterange"
+              range-separator="至"
+              start-placeholder="开始日期"
+              end-placeholder="结束日期"
+              value-format="YYYY-MM-DD"
+              size="small"
+              style="margin-left: 12px; width: 240px;"
+              @change="onCustomDateChange"
+            />
+          </div>
+        </div>
+        <div class="chart-container" v-loading="chartLoading">
+          <div ref="chartRef" class="chart"></div>
+          <div v-if="!chartLoading && chartData.length === 0" class="no-data">
+            暂无历史数据
+          </div>
+        </div>
+      </div>
+
+      <!-- 持有列表 -->
+      <div class="holdings-section">
+        <h3>持有明细</h3>
+        <el-table :data="holdings" v-loading="loading" stripe>
+          <el-table-column prop="fund_code" label="基金代码" width="100" />
+          <el-table-column prop="fund_name" label="基金名称" min-width="200" />
+          <el-table-column prop="shares" label="持有份额" width="120">
+            <template #default="{ row }">{{ formatNumber(row.shares, 2) }}</template>
+          </el-table-column>
+          <el-table-column prop="cost_price" label="成本价" width="100">
+            <template #default="{ row }">{{ formatNumber(row.cost_price, 4) }}</template>
+          </el-table-column>
+          <el-table-column prop="last_nav" label="最新净值" width="100">
+            <template #default="{ row }">{{ row.last_nav ? formatNumber(row.last_nav, 4) : '-' }}</template>
+          </el-table-column>
+          <el-table-column prop="current_value" label="市值" width="120">
+            <template #default="{ row }">¥{{ formatMoney(row.current_value) }}</template>
+          </el-table-column>
+          <el-table-column prop="profit" label="盈亏" width="120">
+            <template #default="{ row }">
+              <span :class="row.profit >= 0 ? 'positive' : 'negative'">
+                {{ row.profit >= 0 ? '+' : '' }}¥{{ formatMoney(row.profit) }}
+              </span>
+            </template>
+          </el-table-column>
+          <el-table-column prop="profit_rate" label="盈亏率" width="100">
+            <template #default="{ row }">
+              <span :class="row.profit_rate >= 0 ? 'positive' : 'negative'">
+                {{ row.profit_rate >= 0 ? '+' : '' }}{{ formatNumber(row.profit_rate, 2) }}%
+              </span>
+            </template>
+          </el-table-column>
+          <el-table-column label="操作" width="120" fixed="right">
+            <template #default="{ row }">
+              <el-button type="primary" link size="small" @click="showEditDialog(row)">编辑</el-button>
+              <el-button type="danger" link size="small" @click="deleteHolding(row)">删除</el-button>
+            </template>
+          </el-table-column>
+        </el-table>
+      </div>
+    </div>
+
+    <!-- 添加/编辑对话框 -->
+    <el-dialog v-model="dialogVisible" :title="editingHolding ? '编辑持有基金' : '添加持有基金'" width="500px">
+      <el-form :model="form" label-width="100px">
+        <el-form-item label="基金代码" required>
+          <el-input v-model="form.fund_code" :disabled="!!editingHolding" placeholder="请输入6位基金代码" @blur="fetchFundInfo" />
+        </el-form-item>
+        <el-form-item label="基金名称">
+          <el-input v-model="form.fund_name" placeholder="自动获取" disabled />
+        </el-form-item>
+        <el-form-item label="持有份额" required>
+          <el-input-number v-model="form.shares" :min="0" :precision="2" style="width: 100%" />
+        </el-form-item>
+        <el-form-item label="成本价" required>
+          <el-input-number v-model="form.cost_price" :min="0" :precision="4" style="width: 100%" />
+        </el-form-item>
+        <el-form-item label="购买日期">
+          <el-date-picker v-model="form.purchase_date" type="date" value-format="YYYY-MM-DD" style="width: 100%" />
+        </el-form-item>
+      </el-form>
+      <template #footer>
+        <el-button @click="dialogVisible = false">取消</el-button>
+        <el-button type="primary" @click="saveHolding" :loading="saving">保存</el-button>
+      </template>
+    </el-dialog>
+  </div>
+</template>
+
+<script>
+import { ref, computed, onMounted, onUnmounted, nextTick, watch } from 'vue'
+import { Plus } from '@element-plus/icons-vue'
+import { ElMessageBox, ElMessage } from 'element-plus'
+import * as echarts from 'echarts'
+import axios from 'axios'
+
+export default {
+  name: 'HoldingsPage',
+  components: { Plus },
+  setup() {
+    const holdings = ref([])
+    const summary = ref(null)
+    const loading = ref(false)
+    const chartLoading = ref(false)
+    const dialogVisible = ref(false)
+    const editingHolding = ref(null)
+    const saving = ref(false)
+    const chartRef = ref(null)
+    const chartData = ref([])
+    let chart = null
+
+    // 时间范围
+    const timeRange = ref('1Y')
+    const customDateRange = ref([])
+
+    const form = ref({
+      fund_code: '',
+      fund_name: '',
+      shares: 0,
+      cost_price: 0,
+      purchase_date: ''
+    })
+
+    // 计算日期范围
+    const getDateRange = () => {
+      const now = new Date()
+      let startDate = new Date()
+      
+      switch (timeRange.value) {
+        case '1M':
+          startDate.setMonth(now.getMonth() - 1)
+          break
+        case '3M':
+          startDate.setMonth(now.getMonth() - 3)
+          break
+        case '6M':
+          startDate.setMonth(now.getMonth() - 6)
+          break
+        case '1Y':
+          startDate.setFullYear(now.getFullYear() - 1)
+          break
+        case 'custom':
+          if (customDateRange.value && customDateRange.value.length === 2) {
+            return {
+              startDate: customDateRange.value[0],
+              endDate: customDateRange.value[1]
+            }
+          }
+          startDate.setFullYear(now.getFullYear() - 1)
+          break
+      }
+      
+      return {
+        startDate: startDate.toISOString().split('T')[0],
+        endDate: now.toISOString().split('T')[0]
+      }
+    }
+
+    const fetchHoldings = async () => {
+      loading.value = true
+      try {
+        const response = await axios.get('/fund/holdings')
+        if (response.data.success) {
+          holdings.value = response.data.data
+          summary.value = response.data.summary
+        }
+      } catch (error) {
+        console.error('获取持有基金失败:', error)
+        ElMessage.error('获取持有基金失败')
+      } finally {
+        loading.value = false
+      }
+    }
+
+    const fetchChartData = async () => {
+      chartLoading.value = true
+      try {
+        const { startDate, endDate } = getDateRange()
+        const response = await axios.get('/fund/holdings/snapshots', {
+          params: { start_date: startDate, end_date: endDate }
+        })
+        if (response.data.success) {
+          chartData.value = response.data.data
+          nextTick(() => renderChart())
+        }
+      } catch (error) {
+        console.error('获取图表数据失败:', error)
+      } finally {
+        chartLoading.value = false
+      }
+    }
+
+    const fetchFundInfo = async () => {
+      if (!form.value.fund_code || form.value.fund_code.length !== 6) return
+      
+      try {
+        const response = await axios.get(`/fund/nav/${form.value.fund_code}`)
+        if (response.data.success) {
+          form.value.fund_name = response.data.name
+        }
+      } catch (error) {
+        console.error('获取基金信息失败:', error)
+      }
+    }
+
+    const showAddDialog = () => {
+      editingHolding.value = null
+      form.value = {
+        fund_code: '',
+        fund_name: '',
+        shares: 0,
+        cost_price: 0,
+        purchase_date: ''
+      }
+      dialogVisible.value = true
+    }
+
+    const showEditDialog = (holding) => {
+      editingHolding.value = holding
+      form.value = {
+        fund_code: holding.fund_code,
+        fund_name: holding.fund_name,
+        shares: holding.shares,
+        cost_price: holding.cost_price,
+        purchase_date: holding.purchase_date || ''
+      }
+      dialogVisible.value = true
+    }
+
+    const saveHolding = async () => {
+      if (!form.value.fund_code || !form.value.shares || !form.value.cost_price) {
+        ElMessage.warning('请填写必要信息')
+        return
+      }
+
+      saving.value = true
+      try {
+        if (editingHolding.value) {
+          await axios.put(`/fund/holdings/${editingHolding.value.id}`, {
+            fund_name: form.value.fund_name,
+            shares: form.value.shares,
+            cost_price: form.value.cost_price,
+            purchase_date: form.value.purchase_date
+          })
+          ElMessage.success('更新成功')
+        } else {
+          await axios.post('/fund/holdings', form.value)
+          ElMessage.success('添加成功')
+        }
+        dialogVisible.value = false
+        fetchHoldings()
+      } catch (error) {
+        console.error('保存失败:', error)
+        ElMessage.error(error.response?.data?.detail || '保存失败')
+      } finally {
+        saving.value = false
+      }
+    }
+
+    const deleteHolding = async (holding) => {
+      try {
+        await ElMessageBox.confirm(`确定要删除 ${holding.fund_name} 吗？`, '确认删除', {
+          type: 'warning'
+        })
+        
+        await axios.delete(`/fund/holdings/${holding.id}`)
+        ElMessage.success('删除成功')
+        fetchHoldings()
+      } catch (error) {
+        if (error !== 'cancel') {
+          console.error('删除失败:', error)
+          ElMessage.error('删除失败')
+        }
+      }
+    }
+
+    const renderChart = () => {
+      if (!chartRef.value) return
+
+      if (chart) {
+        chart.dispose()
+      }
+
+      if (chartData.value.length === 0) return
+
+      chart = echarts.init(chartRef.value)
+      
+      const dates = chartData.value.map(s => s.date)
+      const values = chartData.value.map(s => s.total_value)
+
+      // 根据时间范围决定 X 轴格式
+      const isMonthView = timeRange.value === '1M'
+      
+      const option = {
+        tooltip: {
+          trigger: 'axis',
+          formatter: (params) => {
+            const data = params[0]
+            return `${data.axisValue}<br/>总市值: ¥${data.value.toFixed(2)}`
+          }
+        },
+        grid: {
+          left: '3%',
+          right: '4%',
+          bottom: '3%',
+          top: '10%',
+          containLabel: true
+        },
+        xAxis: {
+          type: 'category',
+          data: dates,
+          axisLabel: {
+            formatter: (value) => {
+              if (isMonthView) {
+                return value.slice(5)  // MM-DD
+              }
+              return value.slice(0, 7)  // YYYY-MM
+            }
+          }
+        },
+        yAxis: {
+          type: 'value',
+          axisLabel: {
+            formatter: (value) => '¥' + (value / 10000).toFixed(1) + 'w'
+          }
+        },
+        series: [{
+          name: '总市值',
+          type: 'line',
+          data: values,
+          smooth: true,
+          symbol: 'none',
+          lineStyle: {
+            color: '#6366f1',
+            width: 2
+          },
+          areaStyle: {
+            color: new echarts.graphic.LinearGradient(0, 0, 0, 1, [
+              { offset: 0, color: 'rgba(99, 102, 241, 0.25)' },
+              { offset: 1, color: 'rgba(99, 102, 241, 0.02)' }
+            ])
+          }
+        }]
+      }
+
+      chart.setOption(option)
+    }
+
+    const onTimeRangeChange = () => {
+      if (timeRange.value !== 'custom') {
+        fetchChartData()
+      }
+    }
+
+    const onCustomDateChange = () => {
+      if (customDateRange.value && customDateRange.value.length === 2) {
+        fetchChartData()
+      }
+    }
+
+    const handleResize = () => {
+      if (chart) chart.resize()
+    }
+
+    const formatMoney = (value) => {
+      if (value === null || value === undefined) return '0.00'
+      return value.toFixed(2).replace(/\B(?=(\d{3})+(?!\d))/g, ',')
+    }
+
+    const formatNumber = (value, decimals = 2) => {
+      if (value === null || value === undefined) return '-'
+      return value.toFixed(decimals)
+    }
+
+    onMounted(() => {
+      fetchHoldings()
+      fetchChartData()
+      window.addEventListener('resize', handleResize)
+    })
+
+    onUnmounted(() => {
+      window.removeEventListener('resize', handleResize)
+      if (chart) chart.dispose()
+    })
+
+    return {
+      holdings,
+      summary,
+      loading,
+      chartLoading,
+      dialogVisible,
+      editingHolding,
+      saving,
+      form,
+      chartRef,
+      chartData,
+      timeRange,
+      customDateRange,
+      fetchFundInfo,
+      showAddDialog,
+      showEditDialog,
+      saveHolding,
+      deleteHolding,
+      formatMoney,
+      formatNumber,
+      onTimeRangeChange,
+      onCustomDateChange
+    }
+  }
+}
+</script>
+
+<style scoped>
+.holdings-page {
+  padding: 24px;
+  background: #f8fafc;
+  min-height: calc(100vh - 60px);
+}
+
+.main-container {
+  background: white;
+  border-radius: 12px;
+  padding: 24px;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.1);
+}
+
+.page-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  margin-bottom: 24px;
+  padding-bottom: 16px;
+  border-bottom: 1px solid #e2e8f0;
+}
+
+.header-left h1 {
+  margin: 0 0 4px 0;
+  font-size: 24px;
+  font-weight: 600;
+  color: #1e293b;
+}
+
+.page-desc {
+  margin: 0;
+  font-size: 14px;
+  color: #64748b;
+}
+
+.summary-cards {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 16px;
+  margin-bottom: 24px;
+}
+
+.summary-card {
+  background: #f8fafc;
+  border-radius: 8px;
+  padding: 16px 20px;
+  border: 1px solid #e2e8f0;
+}
+
+.summary-card .label {
+  font-size: 13px;
+  color: #64748b;
+  margin-bottom: 6px;
+}
+
+.summary-card .value {
+  font-size: 22px;
+  font-weight: 600;
+  color: #1e293b;
+}
+
+.chart-section {
+  margin-bottom: 24px;
+}
+
+.chart-section h3 {
+  margin: 0;
+  font-size: 16px;
+  font-weight: 600;
+  color: #1e293b;
+}
+
+.chart-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 16px;
+}
+
+.time-range-selector {
+  display: flex;
+  align-items: center;
+}
+
+.chart-container {
+  position: relative;
+  background: #fafbfc;
+  border-radius: 8px;
+  border: 1px solid #e2e8f0;
+  padding: 16px;
+}
+
+.chart {
+  width: 100%;
+  height: 320px;
+}
+
+.no-data {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  color: #94a3b8;
+  font-size: 14px;
+}
+
+.holdings-section {
+  margin-top: 24px;
+}
+
+.holdings-section h3 {
+  margin: 0 0 16px 0;
+  font-size: 16px;
+  font-weight: 600;
+  color: #1e293b;
+}
+
+.positive {
+  color: #10b981;
+}
+
+.negative {
+  color: #ef4444;
+}
+</style>

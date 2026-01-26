@@ -2,8 +2,8 @@
   <header class="app-header">
     <div class="header-content">
       <div class="header-title">
-        <h1>世界遗产浏览器</h1>
-        <p class="header-subtitle">探索全球文化遗产与自然遗产</p>
+        <h1>{{ title }}</h1>
+        <p class="header-subtitle" v-if="subtitle">{{ subtitle }}</p>
       </div>
       <div class="header-stats" v-if="stats">
         <div class="stat-item main">
@@ -19,14 +19,16 @@
           <span class="stat-value">{{ stats.total_countries || 0 }}</span>
           <span class="stat-label">个国家</span>
         </div>
-        <el-button @click="$emit('open-import')" type="primary" size="default">
-          <el-icon><Upload /></el-icon>
-          导入数据
-        </el-button>
-        <el-button @click="$emit('open-settings')" size="default">
-          <el-icon><Setting /></el-icon>
-          设置
-        </el-button>
+        <template v-if="showActions">
+          <el-button @click="$emit('open-import')" type="primary" size="default">
+            <el-icon><Upload /></el-icon>
+            导入数据
+          </el-button>
+          <el-button @click="$emit('open-settings')" size="default">
+            <el-icon><Setting /></el-icon>
+            设置
+          </el-button>
+        </template>
       </div>
     </div>
   </header>
@@ -39,7 +41,10 @@ export default {
   name: 'AppHeader',
   components: { Upload, Setting },
   props: {
-    stats: { type: Object, default: null }
+    stats: { type: Object, default: null },
+    title: { type: String, default: '世界遗产' },
+    subtitle: { type: String, default: '' },
+    showActions: { type: Boolean, default: true }
   },
   emits: ['open-import', 'open-settings']
 }

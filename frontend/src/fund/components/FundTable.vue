@@ -37,6 +37,14 @@
         </template>
       </el-table-column>
 
+      <!-- 成立时间 -->
+      <el-table-column prop="establish_date" label="成立时间" width="110" sortable="custom">
+        <template #default="{ row }">
+          <span v-if="row.establish_date" class="establish-date">{{ row.establish_date }}</span>
+          <span v-else class="no-data">-</span>
+        </template>
+      </el-table-column>
+
       <!-- 基金类别（场外隐藏） -->
       <el-table-column v-if="!hideCategory" prop="category" label="类别" width="80" sortable="custom">
         <template #default="{ row }">
@@ -111,27 +119,26 @@
         </template>
       </el-table-column>
 
-      <!-- 自定义时间段收益率（动态列） -->
-      <el-table-column
-        v-if="periodReturnLabel"
-        prop="period_return"
-        :label="periodReturnLabel"
-        width="120"
-        sortable="custom"
-        :sort-method="(a, b) => sortPeriodReturn(a, b)"
-      >
-        <template #default="{ row }">
-          <span v-if="row.period_return !== undefined" :class="getPeriodReturnClass(row.period_return)">
-            {{ formatPeriodReturn(row.period_return) }}
-          </span>
-          <span v-else class="no-data">-</span>
-        </template>
-      </el-table-column>
-
       <!-- 最新净值日期 -->
       <el-table-column prop="last_nav_date" label="更新日期" width="120" sortable="custom">
       </el-table-column>
+
+      <!-- AI 按钮 -->
+      <el-table-column label="AI" width="70" fixed="right">
+        <template #default="{ row }">
+          <el-button type="primary" link size="small" @click="showAI(row)">
+            <el-icon><ChatDotRound /></el-icon>
+          </el-button>
+        </template>
+      </el-table-column>
     </el-table>
+
+    <!-- AI 对话框 -->
+    <FundLLMDialog
+      v-model="aiDialogVisible"
+      :fund-code="selectedFund?.code || ''"
+      :fund-name="selectedFund?.name || ''"
+    />
 
     <!-- 空状态 -->
     <div v-if="!loading && funds.length === 0" class="empty-state">
@@ -142,8 +149,13 @@
 </template>
 
 <script>
+import { ref } from 'vue'
+import { ChatDotRound } from '@element-plus/icons-vue'
+import FundLLMDialog from './FundLLMDialog.vue'
+
 export default {
   name: 'FundTable',
+  components: { ChatDotRound, FundLLMDialog },
   props: {
     funds: { type: Array, default: () => [] },
     loading: { type: Boolean, default: false },
@@ -151,8 +163,7 @@ export default {
     sortOrder: { type: String, default: 'asc' },
     hideFundType: { type: Boolean, default: false },
     hideCategory: { type: Boolean, default: false },
-    hideCurrency: { type: Boolean, default: false },
-    periodReturnLabel: { type: String, default: '' }
+    hideCurrency: { type: Boolean, default: false }
   },
   emits: ['sort'],
   setup(props, { emit }) {
@@ -218,6 +229,15 @@ export default {
       return valueA - valueB
     }
 
+    // AI 对话框
+    const aiDialogVisible = ref(false)
+    const selectedFund = ref(null)
+
+    const showAI = (fund) => {
+      selectedFund.value = fund
+      aiDialogVisible.value = true
+    }
+
     return {
       formatNumber,
       formatReturn,
@@ -226,7 +246,10 @@ export default {
       handleSortChange,
       formatPeriodReturn,
       getPeriodReturnClass,
-      sortPeriodReturn
+      sortPeriodReturn,
+      aiDialogVisible,
+      selectedFund,
+      showAI
     }
   }
 }
