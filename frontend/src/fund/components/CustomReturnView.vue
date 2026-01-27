@@ -319,24 +319,34 @@ export default {
         results.forEach(({ period, data }) => {
           for (const [code, result] of Object.entries(data)) {
             if (fundData[code] && result.success) {
-              fundData[code][period.key] = result.return_rate
+              // 有分红用累计净值收益率，没有分红用单位净值收益率
+              if (result.has_dividends && result.ac_nav_return_rate) {
+                fundData[code][period.key] = result.ac_nav_return_rate
+              } else {
+                fundData[code][period.key] = result.return_rate
+              }
             }
           }
         })
 
-        // 计算总收益
-        for (const code of Object.keys(fundData)) {
-          let total = 1
-          let hasAny = false
-          periods.forEach(p => {
-            const r = fundData[code][p.key]
-            if (r !== null && r !== undefined) {
-              total *= (1 + r / 100)
-              hasAny = true
+        // 计算总收益（直接用起始到结束的收益率，不复利计算）
+        const startDateStr = granularity.value === 'year' ? `${startYear.value}-01-01`
+          : granularity.value === 'month' ? `${startMonth.value}-01`
+          : startDate.value
+        const endDateStr = granularity.value === 'year' ? `${endYear.value}-12-31`
+          : granularity.value === 'month' ? `${endMonth.value}-${new Date(endMonth.value.split('-')[0], endMonth.value.split('-')[1], 0).getDate()}`
+          : endDate.value
+
+        const totalResponse = await fundAPI.getBatchPeriodReturn(fundCodes, startDateStr, endDateStr)
+        if (totalResponse.data.success) {
+          for (const [code, result] of Object.entries(totalResponse.data.data)) {
+            if (fundData[code] && result.success) {
+              if (result.has_dividends && result.ac_nav_return_rate) {
+                fundData[code].total_return = result.ac_nav_return_rate
+              } else {
+                fundData[code].total_return = result.return_rate
+              }
             }
-          })
-          if (hasAny) {
-            fundData[code].total_return = (total - 1) * 100
           }
         }
 
@@ -373,9 +383,11 @@ export default {
       const rows = tableData.value.map(row => {
         const r = [row.code, row.name]
         periodColumns.value.forEach(col => {
-          r.push(row[col.key] !== null ? `${row[col.key].toFixed(2)}%` : '-')
+          const val = row[col.key]
+          r.push(val !== null && val !== undefined ? `${val.toFixed(2)}%` : '-')
         })
-        r.push(row.total_return !== null ? `${row.total_return.toFixed(2)}%` : '-')
+        const total = row.total_return
+        r.push(total !== null && total !== undefined ? `${total.toFixed(2)}%` : '-')
         return r
       })
 

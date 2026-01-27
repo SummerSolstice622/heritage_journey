@@ -89,7 +89,7 @@ async def chat_about_fund_stream(request: FundChatRequest):
         async def generate():
             client = get_llm_client()
             prompt = FUND_PROMPT_TEMPLATE.format(code=request.code, name=request.name)
-            
+
             generator = await client.chat_stream(prompt, FUND_SYSTEM_PROMPT)
             async for chunk in generator:
                 yield f"data: {chunk}\n\n"
@@ -103,6 +103,20 @@ async def chat_about_fund_stream(request: FundChatRequest):
                 "Connection": "keep-alive"
             }
         )
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=str(e))
+
+
+@router.post("/fund/chat")
+async def chat_about_fund(request: FundChatRequest):
+    """
+    询问关于基金的信息（非流式，更稳定）
+    """
+    try:
+        client = get_llm_client()
+        prompt = FUND_PROMPT_TEMPLATE.format(code=request.code, name=request.name)
+        result = await client.chat(prompt, FUND_SYSTEM_PROMPT)
+        return {"success": True, "content": result}
     except Exception as e:
         raise HTTPException(status_code=500, detail=str(e))
 

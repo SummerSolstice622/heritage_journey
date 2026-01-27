@@ -13,46 +13,111 @@ from ..api.client import get_client
 async def get_fund_nav_history(fund_code: str) -> List[Dict[str, Any]]:
     """
     获取基金净值历史数据
-    
+
     Args:
         fund_code: 基金代码
-        
+
     Returns:
-        List[Dict]: 净值列表 [{ date: 'YYYY-MM-DD', nav: 1.234 }, ...]
+        List[Dict]: 净值列表 [{ date: 'YYYY-MM-DD', nav: 1.234, ac_nav: 1.456 }, ...]
     """
     client = await get_client()
     text = await client.get_fund_detail_raw(fund_code)
-    
+
     if not text:
         return []
-    
-    # 提取净值数据
+
+    # 检查是否返回了错误页面
+    if '<title>页面未找到</title>' in text or '<!doctype html>' in text[:100]:
+        # 尝试使用 fundgz 接口（适用于 QDII 基金等）
+        return await _get_nav_history_qdii(fund_code)
+
+    # 提取单位净值数据
     nav_match = re.search(r'Data_netWorthTrend\s*=\s*(\[.*?\]);', text, re.DOTALL)
     if not nav_match:
         return []
-    
+
+    # 提取累计净值数据
+    ac_nav_match = re.search(r'Data_ACWorthTrend\s*=\s*(\[.*?\]);', text, re.DOTALL)
+
     try:
         nav_data = json.loads(nav_match.group(1))
+        ac_data = []
+        if ac_nav_match:
+            ac_data_raw = json.loads(ac_nav_match.group(1))
+            # 转换为字典格式 {时间戳: 累计净值}
+            ac_data = {item[0]: item[1] for item in ac_data_raw if len(item) >= 2}
+
         result = []
         for item in nav_data:
-            date_str = datetime.fromtimestamp(item['x'] / 1000).strftime('%Y-%m-%d')
-            result.append({
-                'date': date_str,
-                'nav': item.get('y', 0)
-            })
+            # 验证数据：必须有有效的时间戳和净值
+            if 'x' not in item or 'y' not in item:
+                continue
+            try:
+                date_str = datetime.fromtimestamp(item['x'] / 1000).strftime('%Y-%m-%d')
+                nav = float(item['y']) if item['y'] else None
+                if nav and nav > 0:
+                    # 获取累计净值
+                    ac_nav = ac_data.get(item['x']) if ac_data else None
+                    result.append({
+                        'date': date_str,
+                        'nav': nav,
+                        'ac_nav': ac_nav
+                    })
+            except (ValueError, TypeError):
+                continue
         return result
     except (json.JSONDecodeError, KeyError, TypeError):
         return []
 
 
+async def _get_nav_history_qdii(fund_code: str) -> List[Dict[str, Any]]:
+    """
+    获取 QDII 基金的净值历史数据
+    使用 fundgz.1234567.com.cn 接口
+    注意：这个接口只提供历史数据的一个月缓存，需要其他方式获取完整历史
+
+    Args:
+        fund_code: 基金代码
+
+    Returns:
+        List[Dict]: 净值列表
+    """
+    import aiohttp
+
+    # 尝试使用 fundgz 接口（这个接口返回的数据格式不同）
+    session = aiohttp.ClientSession(
+        connector=aiohttp.TCPConnector(ssl=False),
+        headers={'User-Agent': 'Mozilla/5.0'}
+    )
+
+    try:
+        url = f'http://fundgz.1234567.com.cn/js/{fund_code}.js'
+        async with session.get(url, timeout=aiohttp.ClientTimeout(total=10)) as resp:
+            if resp.status == 200:
+                text = await resp.text()
+                # 解析 JSONP 格式: jsonpgz({...})
+                match = re.search(r'jsonpgz\((.*)\)', text)
+                if match:
+                    data = json.loads(match.group(1))
+                    # fundgz 只返回当前净值和估算净值，不返回历史数据
+                    # 这里返回空列表，调用方需要处理
+                    return []
+    except Exception as e:
+        pass
+    finally:
+        await session.close()
+
+    return []
+
+
 def calculate_return(nav_start: float, nav_end: float) -> Optional[float]:
     """
     计算收益率
-    
+
     Args:
         nav_start: 起始净值
         nav_end: 结束净值
-        
+
     Returns:
         收益率百分比，如 12.34 表示 12.34%
     """
@@ -61,43 +126,55 @@ def calculate_return(nav_start: float, nav_end: float) -> Optional[float]:
     return round((nav_end - nav_start) / nav_start * 100, 2)
 
 
-def find_nav_by_date(nav_history: List[Dict], target_date: str) -> Optional[float]:
+def find_nav_by_date(
+    nav_history: List[Dict],
+    target_date: str,
+    use_ac_nav: bool = True
+) -> Dict[str, Optional[float]]:
     """
     查找指定日期的净值（如果当天没有，查找最近的前一个交易日）
-    
+
     Args:
         nav_history: 净值历史列表
         target_date: 目标日期 YYYY-MM-DD
-        
+        use_ac_nav: 是否优先使用累计净值
+
     Returns:
-        净值，未找到返回 None
+        {'nav': xxx, 'ac_nav': xxx}，未找到返回 {'nav': None, 'ac_nav': None}
     """
     # 按日期排序
     sorted_nav = sorted(nav_history, key=lambda x: x['date'])
-    
-    result_nav = None
+
+    result = {'nav': None, 'ac_nav': None}
     for item in sorted_nav:
         if item['date'] <= target_date:
-            result_nav = item['nav']
+            result['nav'] = item['nav']
+            # 如果启用且有累计净值数据，则使用累计净值
+            if use_ac_nav and item.get('ac_nav') and item['ac_nav'] > 0:
+                result['ac_nav'] = item['ac_nav']
+            elif not use_ac_nav:
+                result['ac_nav'] = None
         else:
             break
-    
-    return result_nav
+
+    return result
 
 
 async def calculate_period_return(
     fund_code: str,
     start_date: str,
-    end_date: str
+    end_date: str,
+    use_ac_nav: bool = True
 ) -> Dict[str, Any]:
     """
     计算指定时间段的收益率
-    
+
     Args:
         fund_code: 基金代码
         start_date: 开始日期 YYYY-MM-DD
         end_date: 结束日期 YYYY-MM-DD
-        
+        use_ac_nav: 是否使用累计净值计算收益率（默认True）
+
     Returns:
         {
             'success': True,
@@ -106,46 +183,65 @@ async def calculate_period_return(
             'end_date': '2024-12-31',
             'start_nav': 1.234,
             'end_nav': 1.567,
-            'return_rate': 26.99
+            'return_rate': 26.99,
+            'ac_nav_return_rate': 28.50  # 累计净值收益率（如果可用）
         }
     """
     nav_history = await get_fund_nav_history(fund_code)
-    
+
     if not nav_history:
         return {
             'success': False,
             'fund_code': fund_code,
             'error': '无法获取净值数据'
         }
-    
-    start_nav = find_nav_by_date(nav_history, start_date)
-    end_nav = find_nav_by_date(nav_history, end_date)
-    
-    if start_nav is None:
+
+    start_data = find_nav_by_date(nav_history, start_date, use_ac_nav=use_ac_nav)
+    end_data = find_nav_by_date(nav_history, end_date, use_ac_nav=use_ac_nav)
+
+    if start_data['nav'] is None:
         return {
             'success': False,
             'fund_code': fund_code,
             'error': f'无法获取 {start_date} 的净值'
         }
-    
-    if end_nav is None:
+
+    if end_data['nav'] is None:
         return {
             'success': False,
             'fund_code': fund_code,
             'error': f'无法获取 {end_date} 的净值'
         }
-    
-    return_rate = calculate_return(start_nav, end_nav)
-    
-    return {
+
+    # 使用单位净值计算收益率
+    return_rate = calculate_return(start_data['nav'], end_data['nav'])
+
+    # 如果有累计净值数据，计算累计净值收益率
+    ac_nav_return_rate = None
+    has_dividends = False
+    if use_ac_nav and start_data['ac_nav'] and end_data['ac_nav']:
+        ac_nav_return_rate = calculate_return(start_data['ac_nav'], end_data['ac_nav'])
+        # 判断是否有分红：如果 ac_nav 和 nav 的差异在起始和结束日期不同，说明有分红
+        start_diff = (start_data['ac_nav'] or 0) - (start_data['nav'] or 0)
+        end_diff = (end_data['ac_nav'] or 0) - (end_data['nav'] or 0)
+        has_dividends = abs(end_diff - start_diff) > 0.01
+
+    result = {
         'success': True,
         'fund_code': fund_code,
         'start_date': start_date,
         'end_date': end_date,
-        'start_nav': start_nav,
-        'end_nav': end_nav,
-        'return_rate': return_rate
+        'start_nav': start_data['nav'],
+        'end_nav': end_data['nav'],
+        'return_rate': return_rate,
+        'has_dividends': has_dividends
     }
+
+    # 如果有累计净值数据，添加累计净值收益率
+    if ac_nav_return_rate is not None:
+        result['ac_nav_return_rate'] = ac_nav_return_rate
+
+    return result
 
 
 async def calculate_multiple_funds_return(
@@ -154,24 +250,20 @@ async def calculate_multiple_funds_return(
     end_date: str
 ) -> Dict[str, Dict[str, Any]]:
     """
-    批量计算多个基金的时间段收益率
-    
+    批量计算多个基金的时间段收益率（串行执行，更稳定）
+
     Args:
         fund_codes: 基金代码列表
         start_date: 开始日期
         end_date: 结束日期
-        
+
     Returns:
         Dict[fund_code, result]
     """
-    import asyncio
-    
-    async def calc_one(code):
-        return code, await calculate_period_return(code, start_date, end_date)
-    
-    results = await asyncio.gather(*[calc_one(code) for code in fund_codes])
-    
-    return {code: result for code, result in results}
+    result = {}
+    for code in fund_codes:
+        result[code] = await calculate_period_return(code, start_date, end_date)
+    return result
 
 
 def get_year_date_range(year: int) -> Tuple[str, str]:

@@ -63,25 +63,28 @@ export default {
       html = html.replace(/^- (.+)$/gm, '<li>$1</li>')
       html = html.replace(/^(\d+)\. (.+)$/gm, '<li>$2</li>')
       // 包裹列表
-      html = html.replace(/(<li>.+<\/li>\n?)+/g, '<ul>$&</ul>')
-      // 单个换行转为 <br>，双换行转为段落
-      html = html.replace(/\n\n+/g, '</p><p>')
-      html = html.replace(/\n/g, '<br>')
-      html = `<p>${html}</p>`
-      html = html.replace(/<p><\/p>/g, '')
-      html = html.replace(/<p><br>/g, '<p>')
-      html = html.replace(/<br><\/p>/g, '</p>')
+      html = html.replace(/(<li>.+?<\/li>)+/g, '<ul>$&</ul>')
+      // 处理换行和段落
+      html = html.replace(/\n{3,}/g, '\n\n')  // 3个以上换行变2个
+      html = html.split('\n').map(line => {
+        line = line.trim()
+        if (!line) return ''
+        if (line.startsWith('<h') || line.startsWith('<ul') || line.startsWith('</ul>')) {
+          return line
+        }
+        return `<p>${line}</p>`
+      }).join('')
       return html
     })
     
     const fetchInfo = async () => {
       if (!props.fundCode || !props.fundName) return
-      
+
       loading.value = true
       content.value = ''
-      
+
       try {
-        const response = await fetch('/llm/fund/chat/stream', {
+        const response = await fetch('/llm/fund/chat', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({
@@ -89,27 +92,12 @@ export default {
             name: props.fundName
           })
         })
-        
-        const reader = response.body.getReader()
-        const decoder = new TextDecoder()
-        
-        while (true) {
-          const { done, value } = await reader.read()
-          if (done) break
-          
-          const chunk = decoder.decode(value)
-          const lines = chunk.split('\n')
-          
-          for (const line of lines) {
-            if (line.startsWith('data: ')) {
-              const data = line.slice(6)
-              if (data === '[DONE]') {
-                loading.value = false
-                return
-              }
-              content.value += data
-            }
-          }
+
+        const data = await response.json()
+        if (data.success) {
+          content.value = data.content || ''
+        } else {
+          content.value = '获取信息失败，请稍后重试。'
         }
       } catch (error) {
         console.error('LLM 请求失败:', error)
@@ -122,14 +110,14 @@ export default {
     const refresh = () => {
       fetchInfo()
     }
-    
+
     const handleClose = () => {
-      // 关闭时不清空内容，下次打开时刷新
+      content.value = ''
     }
-    
+
     // 打开时自动获取
     watch(() => props.modelValue, (val) => {
-      if (val && !content.value) {
+      if (val) {
         fetchInfo()
       }
     })
