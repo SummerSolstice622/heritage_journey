@@ -133,6 +133,7 @@ def find_nav_by_date(
 ) -> Dict[str, Optional[float]]:
     """
     查找指定日期的净值（如果当天没有，查找最近的前一个交易日）
+    如果目标日期早于基金成立日期，返回基金最早的净值
 
     Args:
         nav_history: 净值历史列表
@@ -145,6 +146,9 @@ def find_nav_by_date(
     # 按日期排序
     sorted_nav = sorted(nav_history, key=lambda x: x['date'])
 
+    if not sorted_nav:
+        return {'nav': None, 'ac_nav': None}
+
     result = {'nav': None, 'ac_nav': None}
     for item in sorted_nav:
         if item['date'] <= target_date:
@@ -156,6 +160,13 @@ def find_nav_by_date(
                 result['ac_nav'] = None
         else:
             break
+
+    # 如果目标日期早于基金最早净值，返回基金最早的净值
+    if result['nav'] is None and sorted_nav:
+        first_item = sorted_nav[0]
+        result['nav'] = first_item['nav']
+        if use_ac_nav and first_item.get('ac_nav') and first_item['ac_nav'] > 0:
+            result['ac_nav'] = first_item['ac_nav']
 
     return result
 
@@ -196,15 +207,25 @@ async def calculate_period_return(
             'error': '无法获取净值数据'
         }
 
+    # 按日期排序
+    sorted_nav = sorted(nav_history, key=lambda x: x['date'])
+    earliest_date = sorted_nav[0]['date'] if sorted_nav else None
+
     start_data = find_nav_by_date(nav_history, start_date, use_ac_nav=use_ac_nav)
     end_data = find_nav_by_date(nav_history, end_date, use_ac_nav=use_ac_nav)
 
-    if start_data['nav'] is None:
+    # 结束日期必须在基金成立日期之后
+    if earliest_date and end_date < earliest_date:
         return {
             'success': False,
             'fund_code': fund_code,
-            'error': f'无法获取 {start_date} 的净值'
+            'error': f'基金 {fund_code} 于 {earliest_date} 成立，结束日期 {end_date} 早于基金成立日期'
         }
+
+    # 如果起始日期在基金成立之前，使用基金成立日期
+    actual_start_date = start_date
+    if earliest_date and start_date < earliest_date:
+        actual_start_date = earliest_date
 
     if end_data['nav'] is None:
         return {
@@ -229,7 +250,7 @@ async def calculate_period_return(
     result = {
         'success': True,
         'fund_code': fund_code,
-        'start_date': start_date,
+        'start_date': actual_start_date,
         'end_date': end_date,
         'start_nav': start_data['nav'],
         'end_nav': end_data['nav'],

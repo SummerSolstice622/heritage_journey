@@ -15,7 +15,7 @@
           <button
             class="visited-btn"
             :class="{ active: site.visit_date }"
-            @click="$emit('toggle-visit', site.unique_number)"
+            @click="$emit('toggle-visit', site)"
             :title="site.visit_date ? '点击取消到访标记' : '标记为已到访'"
           >
             {{ site.visit_date ? '✓' : '☆' }}
@@ -46,16 +46,13 @@
       <div class="site-footer collapsed-footer" v-if="!isExpanded">
         <div class="footer-left">
           <div class="footer-info-row">
-            <span v-if="site.visit_date" class="visit-date">
+            <span v-if="site.visit_date" class="visit-date clickable" @click="$emit('edit-visit-date', site)">
               <span class="check-icon">✓</span> {{ site.visit_date }}
             </span>
             <small v-else class="unvisited-text">尚未到访</small>
             <small v-if="site.area_hectares" class="area-text">{{ site.area_hectares.toFixed(2) }}公顷</small>
             <small v-if="site.criteria_txt" class="criteria-text">{{ site.criteria_txt }}</small>
           </div>
-          <button v-if="site.visit_date" class="unvisit-btn" @click="$emit('toggle-visit', site.unique_number)" title="取消到访标记">
-            取消
-          </button>
         </div>
         <button class="ai-btn-mini" @click="showLLMDialog = true" title="AI 了解更多">
           🤖
@@ -69,7 +66,20 @@
         <div class="site-popup" @click.stop>
           <div class="popup-header">
             <h3>{{ site.name_zh || site.name_en }}</h3>
-            <button class="close-btn" @click="closePopup">✕</button>
+            <div class="header-right-actions">
+              <button class="ai-info-btn" @click="showLLMDialog = true">
+                <span class="ai-icon">🤖</span>
+              </button>
+              <button
+                class="popup-visit-btn"
+                :class="{ active: site.visit_date }"
+                @click="$emit('toggle-visit', site)"
+                :title="site.visit_date ? '点击取消到访标记' : '标记为已到访'"
+              >
+                {{ site.visit_date ? '✓' : '☆' }}
+              </button>
+              <button class="close-btn" @click="closePopup">✕</button>
+            </div>
           </div>
           <div class="popup-meta">
             <span class="badge badge-primary">{{ site.country_zh }}</span>
@@ -84,27 +94,14 @@
           </div>
           <div class="popup-footer">
             <div class="popup-actions-row">
-              <div v-if="site.visit_date" class="visit-info">
-                <span class="visit-date">
-                  <span class="check-icon">✓</span> {{ site.visit_date }}
-                </span>
-                <button class="unvisit-btn" @click="$emit('toggle-visit', site.unique_number)">
-                  取消标记
-                </button>
-              </div>
-              <button v-else class="mark-visit-btn" @click="$emit('toggle-visit', site.unique_number)">
-                标记为已到访
-              </button>
-              <button class="ai-info-btn" @click="showLLMDialog = true">
-                <span class="ai-icon">🤖</span>
-                AI 了解更多
-              </button>
-            </div>
-            <div class="popup-details">
-              <span v-if="site.area_hectares">📐 面积: {{ site.area_hectares.toFixed(2) }} 公顷</span>
-              <span v-if="site.criteria_txt">📋 标准: {{ site.criteria_txt }}</span>
+              <span v-if="site.visit_date" class="visit-date clickable" @click="$emit('edit-visit-date', site)">
+                <span class="check-icon">✓</span> {{ site.visit_date }}
+              </span>
+              <small v-else class="unvisited-text">尚未到访</small>
+              <span v-if="site.area_hectares">📐 {{ site.area_hectares.toFixed(2) }} 公顷</span>
+              <span v-if="site.criteria_txt">📋 {{ site.criteria_txt }}</span>
               <span v-if="site.longitude && site.latitude">
-                📍 坐标: {{ site.latitude.toFixed(4) }}, {{ site.longitude.toFixed(4) }}
+                📍 {{ site.latitude.toFixed(4) }}, {{ site.longitude.toFixed(4) }}
               </span>
             </div>
           </div>
@@ -138,7 +135,7 @@ export default {
       default: 3
     }
   },
-  emits: ['toggle-visit'],
+  emits: ['toggle-visit', 'edit-visit-date'],
   setup(props, { emit }) {
     const isExpanded = ref(false)
     const descriptionRef = ref(null)
@@ -413,6 +410,17 @@ export default {
   font-weight: 500;
 }
 
+.visit-date.clickable {
+  cursor: pointer;
+  padding: 2px 6px;
+  border-radius: 4px;
+  transition: all 0.2s;
+}
+
+.visit-date.clickable:hover {
+  background: rgba(16, 185, 129, 0.1);
+}
+
 .check-icon {
   margin-right: 4px;
 }
@@ -488,6 +496,58 @@ export default {
   line-height: 1.3;
 }
 
+.header-right-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.popup-visit-btn {
+  width: 36px;
+  height: 36px;
+  border: 2px solid var(--border-color);
+  background: white;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  font-size: 18px;
+  transition: all 0.3s ease;
+}
+
+.popup-visit-btn:hover {
+  border-color: var(--primary-color);
+  transform: scale(1.1);
+}
+
+.popup-visit-btn.active {
+  background: var(--success-color);
+  border-color: var(--success-color);
+  color: white;
+}
+
+.header-right-actions .ai-info-btn {
+  width: 36px;
+  height: 36px;
+  padding: 0;
+  border-radius: 50%;
+  border: 2px solid var(--border-color);
+  background: white;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.header-right-actions .ai-info-btn:hover {
+  border-color: #6366f1;
+  background: rgba(99, 102, 241, 0.05);
+}
+
+.header-right-actions .ai-icon {
+  font-size: 18px;
+}
+
 .close-btn {
   background: none;
   border: none;
@@ -554,6 +614,13 @@ export default {
   align-items: center;
   gap: 12px;
   flex-wrap: wrap;
+  font-size: 13px;
+}
+
+.popup-actions-row .visit-date,
+.popup-actions-row .unvisited-text,
+.popup-actions-row .visit-info {
+  font-size: 13px;
 }
 
 .popup-actions-row .visit-info {

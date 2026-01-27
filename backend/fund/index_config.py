@@ -33,24 +33,34 @@ def load_index_config() -> List[Dict]:
 def detect_index_name(fund_name: str) -> str:
     """
     根据基金名称检测跟踪指数名称
-    
+    优先匹配更长的关键词
+
     Args:
         fund_name: 基金名称
-        
+
     Returns:
         指数名称，未匹配返回空字符串
     """
     config = load_index_config()
     name_lower = fund_name.lower()
-    
+
+    # 收集所有匹配，按关键词长度降序排序
+    matches = []
     for index_info in config:
         index_name = index_info.get('name', '')
         keywords = index_info.get('keywords', [])
-        
+
         for keyword in keywords:
-            if keyword.lower() in name_lower:
-                return index_name
-    
+            keyword_lower = keyword.lower()
+            if keyword_lower in name_lower:
+                matches.append((len(keyword), keyword, index_name))
+
+    # 按关键词长度降序排序，优先匹配更长的
+    matches.sort(key=lambda x: -x[0])
+
+    if matches:
+        return matches[0][2]
+
     return ""
 
 

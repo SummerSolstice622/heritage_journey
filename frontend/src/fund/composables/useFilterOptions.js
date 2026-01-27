@@ -15,6 +15,7 @@ export function useFilterOptions() {
 
   // 当前筛选条件
   const currentFilters = ref({
+    isQdii: 'true',
     indexNames: [],
     fundType: '',
     category: '',
@@ -31,11 +32,15 @@ export function useFilterOptions() {
       if (fundType) {
         params.append('fund_type', fundType)
       }
-      
+      // 传递QDII筛选条件
+      if (currentFilters.value.isQdii) {
+        params.append('is_qdii', currentFilters.value.isQdii)
+      }
+
       const response = await axios.get(`${API_BASE}/filter-options?${params}`)
 
       if (response.data.success) {
-        indices.value = response.data.indices
+        indices.value = [...response.data.indices, { name: '其他' }]
         const types = response.data.fund_types || []
         fundTypes.value = types.map(t => ({
           value: t.code || t.value || t,
@@ -115,16 +120,23 @@ export function useFilterOptions() {
   // 更新筛选条件并刷新联动选项
   const updateFilters = async (filters) => {
     const oldFilters = { ...currentFilters.value }
+    currentFilters.value.isQdii = filters.isQdii || 'true'
     currentFilters.value.indexNames = filters.indexNames || []
     currentFilters.value.fundType = filters.fundType || ''
     currentFilters.value.category = filters.category || ''
     currentFilters.value.currency = filters.currency || ''
-    
+
+    const qdiiChanged = oldFilters.isQdii !== currentFilters.value.isQdii
     const indexChanged = JSON.stringify(oldFilters.indexNames) !== JSON.stringify(currentFilters.value.indexNames)
     const typeChanged = oldFilters.fundType !== currentFilters.value.fundType
     const categoryChanged = oldFilters.category !== currentFilters.value.category
     const currencyChanged = oldFilters.currency !== currentFilters.value.currency
-    
+
+    // QDII变化时重新获取筛选选项（指数列表会变）
+    if (qdiiChanged) {
+      await fetchFilterOptions()
+    }
+
     if (indexChanged || typeChanged || currencyChanged) {
       await fetchAvailableCategories()
     }

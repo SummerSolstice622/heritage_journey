@@ -19,7 +19,6 @@
     </div>
     
     <template #footer>
-      <el-button @click="visible = false">关闭</el-button>
       <el-button type="primary" @click="refresh" :loading="loading">
         <el-icon><Refresh /></el-icon>
         重新获取

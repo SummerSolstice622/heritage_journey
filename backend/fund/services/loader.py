@@ -45,9 +45,9 @@ class FundLoaderService:
             builder = FundBasicBuilder(raw)
             fund = builder.build()
 
-            # 只保留有跟踪指数名称的指数基金
-            has_index = bool(fund.index_name)
-            if (not fund.is_qdii and not has_index) or fund.product_type != "指数型":
+            # 只保留指数型基金
+            # QDII允许没有index_name，非QDII的指数基金没有index_name会归入"其他"
+            if fund.product_type != "指数型":
                 continue
 
             funds.append(fund)
@@ -70,4 +70,17 @@ class FundLoaderService:
         funds = self.cache.get_all()
         if not index_names:
             return funds
-        return [f for f in funds if f.index_name in index_names]
+
+        # 检查是否包含"其他"选项
+        has_other = '其他' in index_names
+
+        # 筛选匹配的指数基金
+        matched = [f for f in funds if f.index_name in index_names]
+
+        # 如果选择了"其他"，也包含未匹配任何指数的基金
+        if has_other:
+            unmatched = [f for f in funds if not f.index_name]
+            # 合并结果
+            matched.extend(unmatched)
+
+        return matched

@@ -58,6 +58,7 @@ class Fund:
     return_6m: Optional[float] = None    # 近6月收益率
     return_3m: Optional[float] = None    # 近3月收益率
     return_1m: Optional[float] = None    # 近1月收益率
+    return_1d: Optional[float] = None    # 近1日收益率
     last_nav: Optional[float] = None     # 最新净值
     last_nav_date: Optional[str] = None  # 最新净值日期
 
@@ -82,6 +83,7 @@ class Fund:
             "last_nav": self.last_nav,
             "last_nav_date": self.last_nav_date,
             "returns": {
+                "1d": self.return_1d,
                 "1m": self.return_1m,
                 "3m": self.return_3m,
                 "6m": self.return_6m,

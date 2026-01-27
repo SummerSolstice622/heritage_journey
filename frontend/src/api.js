@@ -79,6 +79,16 @@ export const heritageAPI = {
   // 健康检查
   health() {
     return api.get('/api/health')
+  },
+
+  // 清除缓存
+  clearCache() {
+    return api.post('/heritage/admin/cache/clear')
+  },
+
+  // 刷新数据
+  refreshData() {
+    return api.post('/heritage/admin/data/refresh')
   }
 }
 

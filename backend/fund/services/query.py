@@ -130,6 +130,12 @@ class FundQueryService:
                 key=lambda x: x.return_1m if x.return_1m is not None else -999,
                 reverse=reverse
             )
+        elif sort_by == "establish_date":
+            return sorted(
+                funds,
+                key=lambda x: x.establish_date or "",
+                reverse=reverse
+            )
         else:
             return sorted(funds, key=lambda x: x.name, reverse=reverse)
 

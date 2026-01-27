@@ -55,6 +55,7 @@
         <!-- 自定义收益视图 -->
         <template v-else>
           <CustomReturnView
+            ref="customViewRef"
             :funds="funds"
             :is-exchange="isExchange"
           />
@@ -100,6 +101,8 @@ export default {
 
     const { indices, fundTypes, categories, currencies, fetchFilterOptions, updateFilters } = useFilterOptions()
     const { exportFunds: doExport } = useExport()
+
+    const customViewRef = ref(null)
 
     // 是否是场内基金页面
     const isExchange = computed(() => props.pageType === 'exchange')
@@ -165,19 +168,27 @@ export default {
       fetchFunds(props.pageType)
     }
 
-    // 导出 - 根据页面类型确定默认筛选条件
-    const handleExport = () => {
-      const exportFilters = { ...filters }
-      // 如果 fundType 为空，根据页面类型设置默认值
-      if (!exportFilters.fundType) {
-        if (props.pageType === 'exchange') {
-          exportFilters.fundType = '场内'
-        } else {
-          exportFilters.fundType = 'LOF,场外'
+    // 导出 - 根据视图模式导出不同数据
+    const handleExport = (viewMode) => {
+      if (viewMode === 'custom') {
+        // 自定义收益视图：导出计算后的收益数据
+        if (customViewRef.value && customViewRef.value.tableData) {
+          customViewRef.value.exportData()
         }
+      } else {
+        // 默认视图：导出过滤后的基金列表
+        const exportFilters = { ...filters }
+        // 如果 fundType 为空，根据页面类型设置默认值
+        if (!exportFilters.fundType) {
+          if (props.pageType === 'exchange') {
+            exportFilters.fundType = '场内'
+          } else {
+            exportFilters.fundType = 'LOF,场外'
+          }
+        }
+        // 传入当前显示的基金数据
+        doExport(exportFilters, funds.value)
       }
-      // 传入当前显示的基金数据
-      doExport(exportFilters, funds.value)
     }
 
     // 初始化
@@ -207,6 +218,7 @@ export default {
       indices, fundTypes, categories, currencies, filters, currentPage,
       isExchange,
       viewMode,
+      customViewRef,
       handleFilterChange,
       handleReset,
       handleSort,

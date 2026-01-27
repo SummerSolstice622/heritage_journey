@@ -20,6 +20,7 @@ export function useFunds() {
 
   // 筛选条件 - 指数多选，其他单选
   const filters = reactive({
+    isQdii: 'true',  // QDII筛选 (多选) - 默认QDII
     indexNames: ['纳斯达克100'],  // 指数名称列表 (多选) - 默认选中纳斯达克100
     fundType: '',              // 基金类型 (单选) - 由 App.vue 根据页面类型设置
     category: '',              // 份额类别 (单选) - 由 App.vue 根据页面类型设置
@@ -51,11 +52,16 @@ export function useFunds() {
         sort_order: filters.sortOrder
       })
 
+      // QDII筛选
+      if (filters.isQdii) {
+        params.append('is_qdii', filters.isQdii)
+      }
+
       // 指数名称多选用逗号分隔
       if (filters.indexNames.length > 0) {
         params.append('index_names', filters.indexNames.join(','))
       }
-      
+
       // 根据页面类型处理基金类型筛选
       if (type === 'exchange') {
         // 场内基金：只有场内
@@ -103,8 +109,9 @@ export function useFunds() {
 
   const resetAndFetch = (pageType = 'exchange') => {
     currentPageType.value = pageType
+    filters.isQdii = 'true'  // 默认QDII
     filters.indexNames = ['纳斯达克100']  // 默认选中纳斯达克100
-    
+
     if (pageType === 'exchange') {
       // 场内基金
       filters.fundType = '场内'
@@ -118,7 +125,7 @@ export function useFunds() {
       filters.currency = '人民币'
       filters.isFeeder = ''
     }
-    
+
     filters.search = ''
     filters.sortBy = 'name'
     filters.sortOrder = 'asc'

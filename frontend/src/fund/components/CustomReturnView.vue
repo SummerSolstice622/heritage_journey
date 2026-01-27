@@ -65,11 +65,6 @@
         <el-icon><TrendCharts /></el-icon>
         计算收益
       </el-button>
-
-      <el-button type="success" @click="exportData" :disabled="!hasData">
-        <el-icon><Download /></el-icon>
-        导出
-      </el-button>
     </div>
 
     <!-- 范围提示 -->
