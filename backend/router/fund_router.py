@@ -54,6 +54,7 @@ def health():
 
 @router.get("/funds")
 async def get_funds(
+    is_qdii: str = Query("", description="是否QDII (true/false/空)"),
     index_names: str = Query("", description="指数名称列表，逗号分隔"),
     fund_type: str = Query("", description="基金类型 (单选)"),
     category: str = Query("", description="份额类别 (单选)"),
@@ -83,7 +84,15 @@ async def get_funds(
         elif is_feeder.lower() == 'false':
             is_feeder_bool = False
 
+        # 解析 is_qdii 参数
+        is_qdii_bool = None
+        if is_qdii.lower() == 'true':
+            is_qdii_bool = True
+        elif is_qdii.lower() == 'false':
+            is_qdii_bool = False
+
         result = await manager.get_funds(
+            is_qdii=is_qdii_bool,
             index_names=index_names_list,
             fund_types=fund_types_list,
             categories=categories_list,
@@ -210,11 +219,61 @@ async def get_fund_month_return(
 
 @router.get("/filter-options")
 async def get_filter_options(
-    fund_type: str = Query("", description="基金类型，用于过滤可用指数")
+    fund_type: str = Query("", description="基金类型，用于过滤可用指数"),
+    is_qdii: str = Query("", description="是否QDII (true/false/空)")
 ):
     """获取筛选选项"""
     manager = await get_manager()
-    options = await manager.get_filter_options(fund_type=fund_type)
+
+    # 解析 is_qdii 参数
+    is_qdii_bool = None
+    if is_qdii.lower() == 'true':
+        is_qdii_bool = True
+    elif is_qdii.lower() == 'false':
+        is_qdii_bool = False
+
+    options = await manager.get_filter_options(fund_type=fund_type, is_qdii=is_qdii_bool)
+
+    return {
+        "success": True,
+        "indices": options["indices"],
+        "fund_types": options["fund_types"],
+        "categories": options["categories"],
+        "currencies": options["currencies"],
+    }
+
+
+@router.get("/linked-filter-options")
+async def get_linked_filter_options(
+    is_qdii: str = Query("", description="是否QDII (true/false/空)"),
+    index_names: str = Query("", description="指数名称列表，逗号分隔"),
+    fund_type: str = Query("", description="基金类型"),
+    category: str = Query("", description="份额类别"),
+    currency: str = Query("", description="货币"),
+):
+    """
+    获取联动筛选选项
+    根据当前筛选条件返回所有符合条件的选项
+    """
+    manager = await get_manager()
+
+    # 解析参数
+    is_qdii_bool = None
+    if is_qdii.lower() == 'true':
+        is_qdii_bool = True
+    elif is_qdii.lower() == 'false':
+        is_qdii_bool = False
+
+    index_names_list = [x.strip() for x in index_names.split(",") if x.strip()] if index_names else None
+    fund_types_list = [t.strip() for t in fund_type.split(",") if t.strip()] if fund_type else None
+
+    options = await manager.get_linked_filter_options(
+        is_qdii=is_qdii_bool,
+        index_names=index_names_list,
+        fund_types=fund_types_list,
+        category=category if category else None,
+        currency=currency if currency else None,
+    )
 
     return {
         "success": True,

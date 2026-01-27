@@ -11,8 +11,9 @@ class NetWorth:
     """基金净值记录"""
     date: str = ""           # 日期
     nav: float = 0.0         # 单位净值
+    ac_nav: float = 0.0      # 累计净值
     equity_return: float = 0.0  # 日增长率
-    unit_money: float = 0.0  # 万份收益（货币基金）
+    unit_money: float = 0.0  # 万份收益（货币基金）/ 分红金额
 
     @classmethod
     def from_dict(cls, data: dict) -> 'NetWorth':
@@ -20,6 +21,7 @@ class NetWorth:
         return cls(
             date=data.get('date', ''),
             nav=data.get('nav', 0.0),
+            ac_nav=data.get('ac_nav', 0.0),
             equity_return=data.get('equity_return', 0.0),
             unit_money=data.get('unit_money', 0.0)
         )

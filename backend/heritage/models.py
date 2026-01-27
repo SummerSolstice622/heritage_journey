@@ -34,8 +34,8 @@ class WorldHeritage:
     def countries(self) -> List[str]:
         """获取国家列表（处理跨国遗产）"""
         if ',' in self.country_zh:
-            return [c.strip() for c in self.country_zh.split(',')]
-        return [self.country_zh] if self.country_zh else []
+            return [c.strip() for c in self.country_zh.split(',') if c.strip()]
+        return [self.country_zh.strip()] if self.country_zh and self.country_zh.strip() else []
 
     @property
     def is_transboundary(self) -> bool:
@@ -48,16 +48,49 @@ class WorldHeritage:
         names = {'C': '文化遗产', 'N': '自然遗产', 'M': '混合遗产'}
         return names.get(self.category, '')
 
+    # ========== 前端展示属性（优先中文，无则英文）==========
+
+    @staticmethod
+    def _strip_html_tags(text: str) -> str:
+        """移除HTML标签"""
+        import re
+        if not text:
+            return text
+        # 移除HTML标签如 <em>, </em>, <strong> 等
+        return re.sub(r'<[^>]+>', '', text)
+
+    @property
+    def name(self) -> str:
+        """遗产名称（优先中文，移除HTML标签）"""
+        if self.name_zh and self.name_zh.strip():
+            return self._strip_html_tags(self.name_zh.strip())
+        return self._strip_html_tags(self.name_en)
+
+    @property
+    def country(self) -> str:
+        """国家名称（优先中文）"""
+        return self.country_zh.strip() if self.country_zh and self.country_zh.strip() else self.country_en
+
+    @property
+    def description(self) -> str:
+        """简介（优先中文，移除HTML标签）"""
+        if self.short_description_zh and self.short_description_zh.strip():
+            return self._strip_html_tags(self.short_description_zh.strip())
+        return self._strip_html_tags(self.short_description_en)
+
     def to_dict(self) -> dict:
         """转换为字典"""
         return {
             'unique_number': self.unique_number,
             'name_en': self.name_en,
             'name_zh': self.name_zh,
+            'name': self.name,  # 前端展示用
             'short_description_en': self.short_description_en,
             'short_description_zh': self.short_description_zh,
+            'description': self.description,  # 前端展示用
             'country_en': self.country_en,
             'country_zh': self.country_zh,
+            'country': self.country,  # 前端展示用
             'category': self.category,
             'date_inscribed': self.date_inscribed,
             'longitude': self.longitude,
@@ -71,28 +104,48 @@ class WorldHeritage:
             'danger_list': self.danger_list,
         }
 
+    @staticmethod
+    def _safe_int(value, default=0):
+        """安全转换为整数，处理浮点数字符串如 '2023.0'"""
+        if value is None:
+            return default
+        try:
+            return int(float(value))
+        except (ValueError, TypeError):
+            return default
+
+    @staticmethod
+    def _safe_float(value, default=0.0):
+        """安全转换为浮点数"""
+        if value is None:
+            return default
+        try:
+            return float(value)
+        except (ValueError, TypeError):
+            return default
+
     @classmethod
     def from_dict(cls, data: dict) -> 'WorldHeritage':
         """从字典创建实例"""
         return cls(
-            unique_number=data.get('unique_number', 0),
-            name_en=data.get('name_en', ''),
-            name_zh=data.get('name_zh', ''),
-            short_description_en=data.get('short_description_en', ''),
-            short_description_zh=data.get('short_description_zh', ''),
-            country_en=data.get('country_en', ''),
-            country_zh=data.get('country_zh', ''),
-            category=data.get('category', ''),
-            date_inscribed=data.get('date_inscribed', 0),
-            longitude=data.get('longitude', 0.0),
-            latitude=data.get('latitude', 0.0),
-            area_hectares=data.get('area_hectares', 0.0),
-            criteria_txt=data.get('criteria_txt', ''),
-            danger=data.get('danger', 0),
-            transboundary=data.get('transboundary', 0),
-            secondary_dates=data.get('secondary_dates', ''),
-            date_end=data.get('date_end'),
-            danger_list=data.get('danger_list', ''),
+            unique_number=cls._safe_int(data.get('unique_number'), 0),
+            name_en=data.get('name_en') or '',
+            name_zh=data.get('name_zh') or '',
+            short_description_en=data.get('short_description_en') or '',
+            short_description_zh=data.get('short_description_zh') or '',
+            country_en=data.get('country_en') or '',
+            country_zh=data.get('country_zh') or '',
+            category=data.get('category') or '',
+            date_inscribed=cls._safe_int(data.get('date_inscribed'), 0),
+            longitude=cls._safe_float(data.get('longitude'), 0.0),
+            latitude=cls._safe_float(data.get('latitude'), 0.0),
+            area_hectares=cls._safe_float(data.get('area_hectares'), 0.0),
+            criteria_txt=data.get('criteria_txt') or '',
+            danger=cls._safe_int(data.get('danger'), 0),
+            transboundary=cls._safe_int(data.get('transboundary'), 0),
+            secondary_dates=data.get('secondary_dates') or '',
+            date_end=cls._safe_int(data.get('date_end')) if data.get('date_end') else None,
+            danger_list=data.get('danger_list') or '',
         )
 
 

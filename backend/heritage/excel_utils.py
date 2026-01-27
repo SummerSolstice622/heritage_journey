@@ -204,6 +204,29 @@ def compare_heritage(old: WorldHeritage, new: WorldHeritage) -> Dict[str, Any]:
     Returns:
         {'changed_fields': [...], 'old_values': {...}, 'new_values': {...}}
     """
+    # 坐标字段使用 10 位小数精度（DOUBLE PRECISION 足够）
+    COORD_FIELDS = {'longitude', 'latitude'}
+    COORD_PRECISION = 10
+    # 面积字段使用 2 位小数精度
+    AREA_FIELDS = {'area_hectares'}
+    AREA_PRECISION = 2
+
+    def normalize_value(value, field_name: str):
+        """标准化值，处理 None 与空字符串等价、浮点数精度等问题"""
+        # 字符串字段：None 与 '' 视为等价
+        if value is None:
+            return ''
+        if isinstance(value, str):
+            return value.strip()
+        # 浮点数：根据字段类型使用不同精度
+        if isinstance(value, float):
+            if field_name in COORD_FIELDS:
+                return round(value, COORD_PRECISION)
+            if field_name in AREA_FIELDS:
+                return round(value, AREA_PRECISION)
+            return value
+        return value
+
     changes = {}
     old_dict = old.to_dict()
     new_dict = new.to_dict()
@@ -211,10 +234,10 @@ def compare_heritage(old: WorldHeritage, new: WorldHeritage) -> Dict[str, Any]:
     for key in new_dict:
         if key in ('id', 'created_at'):  # 忽略字段
             continue
-        old_val = old_dict.get(key)
-        new_val = new_dict.get(key)
+        old_val = normalize_value(old_dict.get(key), key)
+        new_val = normalize_value(new_dict.get(key), key)
         if old_val != new_val:
-            changes[key] = new_val
+            changes[key] = new_dict.get(key)
 
     return {
         'changed_fields': list(changes.keys()),

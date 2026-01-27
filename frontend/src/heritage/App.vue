@@ -1,12 +1,12 @@
 <template>
   <div class="heritage-page">
     <!-- 顶部导航 -->
-    <AppHeader 
-      :stats="stats" 
+    <AppHeader
+      :stats="stats"
       title="遗产列表"
       subtitle="探索全球文化遗产与自然遗产"
       :show-actions="true"
-      @open-import="showImportDialog = true" 
+      @open-import="showImportDialog = true"
       @open-settings="showSettingsDialog = true"
     />
 
@@ -41,6 +41,7 @@
           :view-mode="viewMode"
           :description-lines="displaySettings.descriptionLines"
           @toggle-visit="toggleVisit"
+          @edit-visit-date="editVisitDate"
         />
 
         <!-- 分页 -->
@@ -81,6 +82,7 @@
 
 <script>
 import { ref, reactive, onMounted } from 'vue'
+import { ElMessage } from 'element-plus'
 import AppHeader from './components/AppHeader.vue'
 import FilterBar from './components/common/FilterBar.vue'
 import ResultBar from './components/common/ResultBar.vue'
@@ -96,6 +98,7 @@ import { useFilters } from './composables/useFilters'
 import { useVisit } from './composables/useVisit'
 import { useStats } from './composables/useStats'
 import { useExport } from './composables/useExport'
+import { heritageAPI } from '../api'
 
 export default {
   name: 'HeritageApp',
@@ -134,7 +137,7 @@ export default {
       onFilterChange(newFilters)
     }
     
-    const handleReset = () => {
+    const handleReset = async () => {
       // 重置 filters 为默认值
       Object.assign(filters, {
         country: '',
@@ -147,17 +150,36 @@ export default {
         danger: false
       })
       onFilterReset()
-      // 如果当前是地图模式，也需要重新获取地图数据
-      if (viewMode.value === 'map') {
-        fetchAllSites()
+      // 清除缓存并刷新数据
+      try {
+        await heritageAPI.refreshData()
+        await Promise.all([
+          fetchSites(),
+          fetchFilterOptions({}),
+          fetchStats()
+        ])
+        if (viewMode.value === 'map') {
+          fetchAllSites()
+        }
+      } catch (error) {
+        console.error('刷新数据失败:', error)
       }
     }
     const { stats, fetchStats } = useStats()
     const { exportSites: doExport } = useExport()
     const {
       showDatePicker, showUnvisitConfirm, selectedSite,
-      toggleVisit, confirmVisit, confirmUnvisit
-    } = useVisit(() => fetchStats())
+      toggleVisit, confirmVisit, confirmUnvisit, openDatePicker
+    } = useVisit(() => {
+      // 访问状态变化后，刷新统计和下拉框选项（传递当前筛选条件）
+      fetchStats()
+      fetchFilterOptions(filters)
+    })
+
+    // 编辑访问日期
+    const editVisitDate = (site) => {
+      openDatePicker(site)
+    }
 
     // 搜索
     const onSearch = () => {
@@ -219,6 +241,7 @@ export default {
       toggleVisit,
       confirmVisit,
       confirmUnvisit,
+      editVisitDate,
       switchView,
       onImportComplete,
       onSettingsChange

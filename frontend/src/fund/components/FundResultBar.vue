@@ -19,7 +19,7 @@
           自定义收益
         </el-radio-button>
       </el-radio-group>
-      <el-button type="success" @click="$emit('export')" size="small">
+      <el-button type="success" @click="handleExport" size="small">
         <el-icon><Download /></el-icon>
         导出
       </el-button>
@@ -28,7 +28,7 @@
 </template>
 
 <script>
-import { ref, watch } from 'vue'
+import { computed } from 'vue'
 import { List, TrendCharts, Download } from '@element-plus/icons-vue'
 
 export default {
@@ -41,19 +41,18 @@ export default {
   },
   emits: ['update:viewMode', 'export'],
   setup(props, { emit }) {
-    const localViewMode = ref(props.viewMode)
-
-    watch(() => props.viewMode, (val) => {
-      localViewMode.value = val
+    const localViewMode = computed({
+      get: () => props.viewMode,
+      set: (val) => emit('update:viewMode', val)
     })
 
-    const onViewChange = (val) => {
-      emit('update:viewMode', val)
+    const handleExport = () => {
+      emit('export', localViewMode.value)
     }
 
     return {
       localViewMode,
-      onViewChange
+      handleExport
     }
   }
 }

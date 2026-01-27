@@ -67,36 +67,23 @@ class FundBasicBuilder:
         else:
             self.fund.product_type = "股票型"
 
-        # 4. 份额类别 (A/B/C/D/E/F/H/I)
-        # 场内基金没有份额类别，统一设为"其他"
+        # 4. 份额类别 (A/B/C/D/E/F/H/I/Y/R等)
+        # 场内基金没有份额类别，设为 None
         if self.fund.fund_type == "场内":
-            self.fund.share_class = "其他"
+            self.fund.share_class = None
         elif "(后端)" in name or "后端" in name:
             # 后端收费类
-            if "A" in name and "(后端)" in name:
-                self.fund.share_class = "A"
-            elif "B" in name and "(后端)" in name:
-                self.fund.share_class = "B"
-            else:
-                self.fund.share_class = "A"
-        elif self._has_share_class(name, "D"):
-            self.fund.share_class = "D"
-        elif self._has_share_class(name, "B"):
-            self.fund.share_class = "B"
-        elif self._has_share_class(name, "F"):
-            self.fund.share_class = "F"
-        elif self._has_share_class(name, "H"):
-            self.fund.share_class = "H"
-        elif self._has_share_class(name, "A") or "A1" in name:
             self.fund.share_class = "A"
-        elif self._has_share_class(name, "C") or "C2" in name:
-            self.fund.share_class = "C"
-        elif self._has_share_class(name, "E"):
-            self.fund.share_class = "E"
-        elif self._has_share_class(name, "I"):
-            self.fund.share_class = "I"
         else:
-            self.fund.share_class = "A"  # 默认A类
+            # 使用26字母循环匹配，按优先级排序（常见的份额类别优先）
+            # 优先级：A/C最常见，其次是B/D/E/F/H/I/Y/R等
+            share_class_priority = list("ACDBEFIHRYWX") + [chr(i) for i in range(ord('A'), ord('Z')+1) if chr(i) not in "ACDBEFIHRYWX"]
+            found_class = None
+            for letter in share_class_priority:
+                if self._has_share_class(name, letter):
+                    found_class = letter
+                    break
+            self.fund.share_class = found_class  # 没找到则为 None
 
         # 5. 份额货币 (人民币/美元)
         if "美元" in name or "usd" in name_lower or "dollar" in name_lower:
@@ -118,6 +105,7 @@ class FundBasicBuilder:
         - 括号格式（如"(A)"、"（A）"）
         - 类别格式（如"A类"）
         - 紧跟货币类型（如"D人民币"、"A美元"）
+        - 数字后缀（如"A1"、"C2"）
         """
         import re
         # 匹配以下模式：
@@ -125,7 +113,8 @@ class FundBasicBuilder:
         # 2. (A) 或 （A）格式
         # 3. A类 格式
         # 4. A人民币、A美元 格式（字母紧跟货币）
-        pattern = rf'(?:^|[^A-Za-z]){class_letter}(?:$|[人美]|类|\)|）)'
+        # 5. A1、A2 等数字后缀格式
+        pattern = rf'(?:^|[^A-Za-z]){class_letter}(?:$|[人美]|类|\)|）|\d)'
         return bool(re.search(pattern, name))
 
     def build(self) -> Fund:

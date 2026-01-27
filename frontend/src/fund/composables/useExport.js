@@ -1,7 +1,7 @@
 import axios from 'axios'
 import * as XLSX from 'xlsx'
 
-const API_BASE = '/fund'
+const API_BASE = (import.meta.env.VITE_API_URL || 'http://127.0.0.1:5001') + '/fund'
 
 export function useExport() {
   const exportFunds = async (filters, funds = null) => {
@@ -29,7 +29,7 @@ export function useExport() {
       }
 
       // 构建表头
-      const headers = ['基金代码', '基金名称', '基金类型', '跟踪指数', '类别', '份额货币', '成立时间', '费率', '最新净值', '更新日期', '近1年', '近6月', '近3月', '近1月']
+      const headers = ['基金代码', '基金名称', '基金类型', '跟踪指数', '类别', '份额货币', '成立时间', '最新净值', '更新日期', '近1年', '近6月', '近3月', '近1月']
       
       // 如果有自定义时间段收益，添加该列
       if (filters.periodReturnLabel) {
@@ -47,7 +47,6 @@ export function useExport() {
           fund.category || '',
           fund.currency || '',
           fund.establish_date || '',
-          fund.fund_rate ? (fund.fund_rate * 100).toFixed(2) + '%' : '-',
           fund.last_nav ? fund.last_nav.toFixed(4) : '-',
           fund.last_nav_date || '',
           formatReturn(returns['1y']),
@@ -78,7 +77,6 @@ export function useExport() {
         { wch: 8 },  // 类别
         { wch: 10 }, // 份额货币
         { wch: 12 }, // 成立时间
-        { wch: 10 }, // 费率
         { wch: 12 }, // 最新净值
         { wch: 12 }, // 更新日期
         { wch: 10 }, // 近1年

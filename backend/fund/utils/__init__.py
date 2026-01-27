@@ -2,6 +2,7 @@
 from .excel_exporter import FundExcelExporter
 from .return_calculator import (
     get_fund_nav_history,
+    get_fund_dividends,
     calculate_return,
     find_nav_by_date,
     calculate_period_return,
@@ -16,6 +17,7 @@ from .index_config import (
 __all__ = [
     'FundExcelExporter',
     'get_fund_nav_history',
+    'get_fund_dividends',
     'calculate_return',
     'find_nav_by_date',
     'calculate_period_return',

@@ -46,9 +46,10 @@ class HeritageQueryService:
         filtered = sites
         
         if country:
+            # 精确匹配国家名（支持跨国遗产的多个国家）
             filtered = [
                 s for s in filtered
-                if country in s.country_zh or country in s.country_en
+                if country in s.countries or country == s.country_zh or country == s.country_en
             ]
         
         if category:

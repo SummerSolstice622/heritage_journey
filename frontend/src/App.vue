@@ -38,7 +38,7 @@
                     <div class="menu-item-content">
                       <el-icon><Location /></el-icon>
                       <div>
-                        <span class="item-title">国家统计</span>
+                        <span class="item-title">地区统计</span>
                         <span class="item-desc">按国家查看遗产分布</span>
                       </div>
                     </div>
@@ -170,7 +170,7 @@ export default {
 
     const pageTitles = {
       'heritage': '世界遗产 - Life Tracker',
-      'heritage-countries': '国家统计 - Life Tracker',
+      'heritage-countries': '地区统计 - Life Tracker',
       'heritage-visit-stats': '到访统计 - Life Tracker',
       'fund-exchange': '场内基金 - Life Tracker',
       'fund-otc': '场外基金 - Life Tracker',

@@ -65,11 +65,6 @@
         <el-icon><TrendCharts /></el-icon>
         计算收益
       </el-button>
-
-      <el-button type="success" @click="exportData" :disabled="!hasData">
-        <el-icon><Download /></el-icon>
-        导出
-      </el-button>
     </div>
 
     <!-- 范围提示 -->
@@ -319,28 +314,40 @@ export default {
         results.forEach(({ period, data }) => {
           for (const [code, result] of Object.entries(data)) {
             if (fundData[code] && result.success) {
-              fundData[code][period.key] = result.return_rate
+              // 直接使用后端返回的 display_return_rate
+              fundData[code][period.key] = result.display_return_rate
             }
           }
         })
 
-        // 计算总收益
-        for (const code of Object.keys(fundData)) {
-          let total = 1
-          let hasAny = false
-          periods.forEach(p => {
-            const r = fundData[code][p.key]
-            if (r !== null && r !== undefined) {
-              total *= (1 + r / 100)
-              hasAny = true
+        // 计算总收益（直接用起始到结束的收益率，不复利计算）
+        const startDateStr = granularity.value === 'year' ? `${startYear.value}-01-01`
+          : granularity.value === 'month' ? `${startMonth.value}-01`
+          : startDate.value
+        const endDateStr = granularity.value === 'year' ? `${endYear.value}-12-31`
+          : granularity.value === 'month' ? `${endMonth.value}-${new Date(endMonth.value.split('-')[0], endMonth.value.split('-')[1], 0).getDate()}`
+          : endDate.value
+
+        const totalResponse = await fundAPI.getBatchPeriodReturn(fundCodes, startDateStr, endDateStr)
+        if (totalResponse.data.success) {
+          for (const [code, result] of Object.entries(totalResponse.data.data)) {
+            if (fundData[code] && result.success) {
+              // 直接使用后端返回的 display_return_rate
+              fundData[code].total_return = result.display_return_rate
             }
-          })
-          if (hasAny) {
-            fundData[code].total_return = (total - 1) * 100
           }
         }
 
-        tableData.value = Object.values(fundData)
+        // 过滤掉所有期间都没有数据的基金（未成立或数据缺失）
+        const filteredData = Object.values(fundData).filter(row => {
+          // 检查是否至少有一个期间有数据
+          const hasAnyPeriodData = periodColumns.value.some(col => 
+            row[col.key] !== null && row[col.key] !== undefined
+          )
+          return hasAnyPeriodData
+        })
+
+        tableData.value = filteredData
 
       } catch (error) {
         console.error('计算收益失败:', error)
@@ -373,9 +380,11 @@ export default {
       const rows = tableData.value.map(row => {
         const r = [row.code, row.name]
         periodColumns.value.forEach(col => {
-          r.push(row[col.key] !== null ? `${row[col.key].toFixed(2)}%` : '-')
+          const val = row[col.key]
+          r.push(val !== null && val !== undefined ? `${val.toFixed(2)}%` : '-')
         })
-        r.push(row.total_return !== null ? `${row.total_return.toFixed(2)}%` : '-')
+        const total = row.total_return
+        r.push(total !== null && total !== undefined ? `${total.toFixed(2)}%` : '-')
         return r
       })
 
@@ -467,11 +476,11 @@ export default {
 }
 
 .positive {
-  color: #10b981;
+  color: #ef4444;  /* 红色 - 正收益 */
 }
 
 .negative {
-  color: #ef4444;
+  color: #10b981;  /* 绿色 - 负收益 */
 }
 
 .total-return {

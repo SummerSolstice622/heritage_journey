@@ -33,11 +33,10 @@ class FundBasicBuilder:
         """解析原始数据"""
         if len(data) >= 5:
             self.fund.code = data[0] or ""
-            # data[1] is pinyin_short, data[2] is the Chinese name
-            self.fund.name = data[2] or data[1] or ""  # Use Chinese name if available
-            self.fund.pinyin_full = data[2] or ""
-            self.fund.pinyin_short = data[1] or ""
-            self.fund.type_ = data[4] or ""  # pinyin type
+            self.fund.name = data[2] or ""  # 中文名称
+            self.fund.pinyin_full = data[4] or ""  # 拼音全称
+            self.fund.pinyin_short = data[1] or ""  # 拼音简称
+            self.fund.type_ = data[3] or ""  # 基金类型，如 "指数型-海外股票"
 
     def _calculate_fields(self):
         """计算派生字段"""
@@ -206,7 +205,15 @@ class FundDetailBuilder:
                     self.fund.last_nav_date = datetime.fromtimestamp(
                         latest['x'] / 1000
                     ).strftime('%Y-%m-%d')
-                    
+
+                    # 计算近1日收益率
+                    if len(nav_data) >= 2:
+                        prev = nav_data[-2]
+                        latest_nav = latest.get('y')
+                        prev_nav = prev.get('y')
+                        if latest_nav and prev_nav and prev_nav > 0:
+                            self.fund.return_1d = round((latest_nav - prev_nav) / prev_nav * 100, 2)
+
                     # 获取成立时间：最早的一条净值数据（通常净值为1.0）
                     first = nav_data[0]
                     self.fund.establish_date = datetime.fromtimestamp(

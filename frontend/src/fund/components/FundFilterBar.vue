@@ -1,6 +1,12 @@
 <template>
   <div class="filter-bar">
     <div class="filter-row">
+      <!-- QDII筛选 (始终显示) -->
+      <el-select v-model="localFilters.isQdii" @change="onChange" placeholder="QDII" clearable style="width: 120px">
+        <el-option label="QDII" value="true" />
+        <el-option label="非QDII" value="false" />
+      </el-select>
+
       <!-- 指数选择 (多选) -->
       <el-select v-model="localFilters.indexNames" @change="onIndexChange" @clear="onIndexChange" placeholder="指数" clearable multiple collapse-tags collapse-tags-tooltip style="width: 160px">
         <el-option
@@ -90,6 +96,7 @@ export default {
   emits: ['filter-change', 'reset', 'export'],
   setup(props, { emit }) {
     const localFilters = reactive({
+      isQdii: 'true',  // 默认QDII
       indexNames: [],
       fundType: '',
       category: '',
@@ -111,6 +118,7 @@ export default {
 
     // 初始化时同步外部 filters
     onMounted(() => {
+      localFilters.isQdii = props.filters.isQdii || 'true'
       localFilters.indexNames = props.filters.indexNames || []
       localFilters.fundType = props.filters.fundType || ''
       localFilters.category = props.filters.category || ''
@@ -121,6 +129,7 @@ export default {
 
     // 同步外部 filters 变化（当父组件重置或切换页面时）
     watch(() => props.filters, (newVal) => {
+      localFilters.isQdii = newVal.isQdii || 'true'
       localFilters.indexNames = newVal.indexNames || []
       localFilters.fundType = newVal.fundType || ''
       localFilters.category = newVal.category || ''
@@ -134,6 +143,7 @@ export default {
     }
 
     const resetFilters = () => {
+      localFilters.isQdii = 'true'  // 重置为QDII
       localFilters.indexNames = []
       localFilters.fundType = ''
       localFilters.category = ''

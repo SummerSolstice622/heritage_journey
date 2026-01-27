@@ -19,6 +19,7 @@
           :site="site"
           :description-lines="descriptionLines"
           @toggle-visit="$emit('toggle-visit', site)"
+          @edit-visit-date="$emit('edit-visit-date', site)"
         />
       </div>
     </div>
@@ -45,7 +46,7 @@ export default {
     viewMode: { type: String, default: 'list' },
     descriptionLines: { type: Number, default: 3 }
   },
-  emits: ['toggle-visit'],
+  emits: ['toggle-visit', 'edit-visit-date'],
   setup(props) {
     const mapContainer = ref(null)
     let map = null

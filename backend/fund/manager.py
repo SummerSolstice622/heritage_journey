@@ -53,6 +53,7 @@ class FundManager:
 
     async def get_funds(
         self,
+        is_qdii: Optional[bool] = None,
         index_names: Optional[List[str]] = None,
         fund_types: Optional[List[str]] = None,
         categories: Optional[List[str]] = None,
@@ -72,6 +73,10 @@ class FundManager:
         # 按指数筛选
         funds = self._loader.filter_by_index(index_names) if index_names else self._cache.get_all()
 
+        # QDII筛选
+        if is_qdii is not None:
+            funds = [f for f in funds if f.is_qdii == is_qdii]
+
         # 筛选
         funds = self._query.filter_funds(
             funds,
@@ -80,7 +85,7 @@ class FundManager:
             currencies=currencies,
             search=search
         )
-        
+
         # 联接基金筛选
         if is_feeder is not None:
             funds = [f for f in funds if f.is_feeder == is_feeder]
@@ -115,11 +120,11 @@ class FundManager:
         await self._ensure_initialized()
         return await self._detail.get_fund_nav(fund_code)
 
-    async def get_filter_options(self, fund_type: str = "") -> Dict[str, Any]:
+    async def get_filter_options(self, fund_type: str = "", is_qdii: Optional[bool] = None) -> Dict[str, Any]:
         """获取筛选选项"""
         await self._ensure_initialized()
         await self._loader.load_all_funds()
-        return self._filter_options.get_filter_options(fund_type)
+        return self._filter_options.get_filter_options(fund_type, is_qdii)
 
     async def get_available_categories(
         self, 
@@ -142,6 +147,25 @@ class FundManager:
         await self._ensure_initialized()
         await self._loader.load_all_funds()
         return self._filter_options.get_available_currencies(index_names, fund_types, category)
+
+    async def get_linked_filter_options(
+        self,
+        is_qdii: Optional[bool] = None,
+        index_names: Optional[List[str]] = None,
+        fund_types: Optional[List[str]] = None,
+        category: Optional[str] = None,
+        currency: Optional[str] = None,
+    ) -> Dict[str, Any]:
+        """获取联动筛选选项"""
+        await self._ensure_initialized()
+        await self._loader.load_all_funds()
+        return self._filter_options.get_linked_filter_options(
+            is_qdii=is_qdii,
+            index_names=index_names,
+            fund_types=fund_types,
+            category=category,
+            currency=currency,
+        )
 
     def _get_type_stats(self, funds) -> Dict[str, int]:
         """统计基金类型分布"""

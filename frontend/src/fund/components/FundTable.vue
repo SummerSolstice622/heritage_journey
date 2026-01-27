@@ -7,6 +7,7 @@
       style="width: 100%"
       :default-sort="{ prop: 'name', order: 'ascending' }"
       @sort-change="handleSortChange"
+      :empty-text="''"
     >
       <!-- 基金代码 -->
       <el-table-column prop="code" label="基金代码" width="100" sortable="custom">
@@ -27,17 +28,6 @@
         </template>
       </el-table-column>
 
-      <!-- 基金费率 -->
-      <el-table-column prop="fund_rate" label="费率" width="80" sortable="custom">
-        <template #default="{ row }">
-          <span v-if="row.fund_rate !== null && row.fund_rate !== undefined" class="fund-rate">
-            {{ (row.fund_rate * 100).toFixed(1) }}%
-          </span>
-          <span v-else class="no-data">-</span>
-        </template>
-      </el-table-column>
-
-      <!-- 成立时间 -->
       <el-table-column prop="establish_date" label="成立时间" width="110" sortable="custom">
         <template #default="{ row }">
           <span v-if="row.establish_date" class="establish-date">{{ row.establish_date }}</span>
@@ -53,38 +43,44 @@
       </el-table-column>
 
       <!-- 最新净值 -->
-      <el-table-column prop="last_nav" label="最新净值" width="100" sortable="custom">
+      <el-table-column
+        prop="last_nav"
+        label="最新净值"
+        width="100"
+        sortable="custom"
+        :sort-method="(a, b) => (a.last_nav || 0) - (b.last_nav || 0)"
+      >
         <template #default="{ row }">
           <span class="nav-value">{{ formatNumber(row.last_nav) }}</span>
         </template>
       </el-table-column>
 
-      <!-- 近1年收益率 -->
+      <!-- 近1日收益率 -->
       <el-table-column
-        prop="return_1y"
-        label="近1年"
+        prop="return_1d"
+        label="近1日"
         width="100"
         sortable="custom"
-        :sort-method="(a, b) => sortReturns(a, b, '1Y')"
+        :sort-method="(a, b) => sortReturns(a, b, '1D')"
       >
         <template #default="{ row }">
-          <span :class="getReturnClass(row.returns, '1Y')">
-            {{ formatReturn(row.returns, '1Y') }}
+          <span :class="getReturnClass(row.returns, '1D')">
+            {{ formatReturn(row.returns, '1D') }}
           </span>
         </template>
       </el-table-column>
 
-      <!-- 近6月收益率 -->
+      <!-- 近1月收益率 -->
       <el-table-column
-        prop="return_6m"
-        label="近6月"
+        prop="return_1m"
+        label="近1月"
         width="100"
         sortable="custom"
-        :sort-method="(a, b) => sortReturns(a, b, '6M')"
+        :sort-method="(a, b) => sortReturns(a, b, '1M')"
       >
         <template #default="{ row }">
-          <span :class="getReturnClass(row.returns, '6M')">
-            {{ formatReturn(row.returns, '6M') }}
+          <span :class="getReturnClass(row.returns, '1M')">
+            {{ formatReturn(row.returns, '1M') }}
           </span>
         </template>
       </el-table-column>
@@ -104,17 +100,32 @@
         </template>
       </el-table-column>
 
-      <!-- 近1月收益率 -->
+      <!-- 近6月收益率 -->
       <el-table-column
-        prop="return_1m"
-        label="近1月"
+        prop="return_6m"
+        label="近6月"
         width="100"
         sortable="custom"
-        :sort-method="(a, b) => sortReturns(a, b, '1M')"
+        :sort-method="(a, b) => sortReturns(a, b, '6M')"
       >
         <template #default="{ row }">
-          <span :class="getReturnClass(row.returns, '1M')">
-            {{ formatReturn(row.returns, '1M') }}
+          <span :class="getReturnClass(row.returns, '6M')">
+            {{ formatReturn(row.returns, '6M') }}
+          </span>
+        </template>
+      </el-table-column>
+
+      <!-- 近1年收益率 -->
+      <el-table-column
+        prop="return_1y"
+        label="近1年"
+        width="100"
+        sortable="custom"
+        :sort-method="(a, b) => sortReturns(a, b, '1Y')"
+      >
+        <template #default="{ row }">
+          <span :class="getReturnClass(row.returns, '1Y')">
+            {{ formatReturn(row.returns, '1Y') }}
           </span>
         </template>
       </el-table-column>
@@ -285,11 +296,6 @@ export default {
 .nav-value {
   font-family: 'SF Mono', 'Monaco', monospace;
   font-weight: 500;
-}
-
-.fund-rate {
-  color: #909399;
-  font-size: 13px;
 }
 
 .no-data {

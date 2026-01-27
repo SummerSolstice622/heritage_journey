@@ -18,23 +18,41 @@
           </div>
         </div>
 
-        <!-- 图表区域 -->
+        <!-- 图表区域 - 年度趋势 -->
         <div class="chart-container" v-loading="loading">
           <div ref="chartRef" class="chart"></div>
         </div>
 
         <!-- 数据表格 -->
         <div class="stats-table-wrapper">
-          <el-table :data="visitStats" stripe style="width: 100%">
-            <el-table-column prop="year" label="年份" width="100" />
-            <el-table-column prop="total" label="当年到访" width="100" />
-            <el-table-column prop="cultural" label="文化遗产" width="100" />
-            <el-table-column prop="natural" label="自然遗产" width="100" />
-            <el-table-column prop="mixed" label="混合遗产" width="100" />
-            <el-table-column prop="cumulative_total" label="累计到访" width="100" />
-            <el-table-column prop="cumulative_cultural" label="累计文化" width="100" />
-            <el-table-column prop="cumulative_natural" label="累计自然" width="100" />
-            <el-table-column prop="cumulative_mixed" label="累计混合" width="100" />
+          <el-table 
+            :data="sortedStats" 
+            stripe 
+            style="width: 100%"
+            :default-sort="{ prop: 'year', order: 'descending' }"
+            @sort-change="handleSortChange"
+          >
+            <el-table-column prop="year" label="年份" width="100" sortable="custom" />
+            <el-table-column prop="total" label="当年到访" width="120" sortable="custom" align="center">
+              <template #default="{ row }">
+                <span :class="getCellClass(row.total)">{{ row.total }}</span>
+              </template>
+            </el-table-column>
+            <el-table-column prop="cultural" label="文化遗产" width="120" sortable="custom" align="center">
+              <template #default="{ row }">
+                <span :class="getCellClass(row.cultural)">{{ row.cultural || '-' }}</span>
+              </template>
+            </el-table-column>
+            <el-table-column prop="natural" label="自然遗产" width="120" sortable="custom" align="center">
+              <template #default="{ row }">
+                <span :class="getCellClass(row.natural)">{{ row.natural || '-' }}</span>
+              </template>
+            </el-table-column>
+            <el-table-column prop="mixed" label="混合遗产" width="120" sortable="custom" align="center">
+              <template #default="{ row }">
+                <span :class="getCellClass(row.mixed)">{{ row.mixed || '-' }}</span>
+              </template>
+            </el-table-column>
           </el-table>
         </div>
       </div>
@@ -57,30 +75,28 @@ export default {
     const visitStats = ref([])
     const loading = ref(false)
     const chartRef = ref(null)
+    const sortProp = ref('year')
+    const sortOrder = ref('descending')
     let chart = null
 
-    // 为 AppHeader 提供统计数据
-    const pageStats = computed(() => {
-      if (!visitStats.value || visitStats.value.length === 0) {
-        return {
-          total_heritage_sites: 0,
-          visited_heritage_sites: 0,
-          total_countries: 0,
-          by_category: { C: 0, N: 0, M: 0 }
-        }
-      }
-      const latest = visitStats.value[visitStats.value.length - 1]
-      return {
-        total_heritage_sites: 0,
-        visited_heritage_sites: latest?.cumulative_total || 0,
-        total_countries: 0,
-        by_category: {
-          C: latest?.cumulative_cultural || 0,
-          N: latest?.cumulative_natural || 0,
-          M: latest?.cumulative_mixed || 0
-        }
-      }
+    // 为 AppHeader 提供统计数据 - 调用真实的stats接口
+    const pageStats = ref({
+      total_heritage_sites: 0,
+      visited_heritage_sites: 0,
+      total_countries: 0,
+      by_category: { C: 0, N: 0, M: 0 }
     })
+
+    const fetchStats = async () => {
+      try {
+        const response = await heritageAPI.getStats()
+        if (response.data?.data) {
+          pageStats.value = response.data.data
+        }
+      } catch (error) {
+        console.error('获取统计信息失败:', error)
+      }
+    }
 
     const fetchVisitStats = async () => {
       loading.value = true
@@ -96,6 +112,34 @@ export default {
       } finally {
         loading.value = false
       }
+    }
+
+    // 排序后的数据
+    const sortedStats = computed(() => {
+      const data = [...visitStats.value]
+      if (!sortProp.value) return data
+      
+      data.sort((a, b) => {
+        let valA = a[sortProp.value]
+        let valB = b[sortProp.value]
+        return sortOrder.value === 'ascending' ? valA - valB : valB - valA
+      })
+      
+      return data
+    })
+
+    const handleSortChange = ({ prop, order }) => {
+      sortProp.value = prop
+      sortOrder.value = order || 'descending'
+    }
+
+    // 根据数值返回单元格样式类
+    const getCellClass = (value) => {
+      if (!value || value === 0) return 'cell-zero'
+      if (value >= 20) return 'cell-high'
+      if (value >= 10) return 'cell-medium'
+      if (value >= 5) return 'cell-low'
+      return 'cell-normal'
     }
 
     const initChart = () => {
@@ -217,6 +261,7 @@ export default {
     }
 
     onMounted(() => {
+      fetchStats()
       fetchVisitStats()
       window.addEventListener('resize', handleResize)
     })
@@ -230,9 +275,12 @@ export default {
 
     return {
       visitStats,
+      sortedStats,
       loading,
       pageStats,
-      chartRef
+      chartRef,
+      handleSortChange,
+      getCellClass
     }
   }
 }
@@ -284,6 +332,45 @@ export default {
 }
 
 .stats-table-wrapper .el-table {
-  max-width: 1000px;
+  max-width: 800px;
+}
+
+/* 单元格背景色 */
+.cell-zero {
+  color: #c0c4cc;
+}
+
+.cell-normal {
+  display: inline-block;
+  padding: 4px 12px;
+  border-radius: 4px;
+  font-weight: 500;
+}
+
+.cell-low {
+  display: inline-block;
+  padding: 4px 12px;
+  border-radius: 4px;
+  font-weight: 500;
+  background-color: rgba(64, 158, 255, 0.15);
+  color: #409eff;
+}
+
+.cell-medium {
+  display: inline-block;
+  padding: 4px 12px;
+  border-radius: 4px;
+  font-weight: 500;
+  background-color: rgba(230, 162, 60, 0.15);
+  color: #e6a23c;
+}
+
+.cell-high {
+  display: inline-block;
+  padding: 4px 12px;
+  border-radius: 4px;
+  font-weight: 500;
+  background-color: rgba(103, 194, 58, 0.15);
+  color: #67c23a;
 }
 </style>

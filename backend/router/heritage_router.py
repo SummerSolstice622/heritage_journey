@@ -275,6 +275,18 @@ def get_visit_stats_by_year():
     return {"success": True, "data": stats}
 
 
+@router.get("/continent-stats")
+async def get_continent_stats(
+    visited_only: bool = Query(False, description="是否只统计已到访的遗产")
+):
+    """
+    获取按洲统计的遗产数据
+    通过外部API获取国家所属洲的信息
+    """
+    stats = await container.heritage_manager.get_continent_stats(visited_only)
+    return {"success": True, "data": stats}
+
+
 @router.get("/country-stats/export")
 def export_country_stats():
     """导出国家统计数据到 Excel 文件"""
@@ -345,6 +357,74 @@ def export_country_stats():
     )
 
 
+@router.get("/continent-stats/export")
+async def export_continent_stats():
+    """导出洲际统计数据到 Excel 文件"""
+    from openpyxl import Workbook
+    from openpyxl.styles import Font, PatternFill, Alignment, Border, Side
+    from openpyxl.utils import get_column_letter
+    
+    stats = await container.heritage_manager.get_continent_stats(False)
+    
+    # 创建工作簿
+    wb = Workbook()
+    ws = wb.active
+    ws.title = "洲际统计"
+    
+    # 表头
+    headers = ['洲', '总数', '文化遗产', '自然遗产', '混合遗产', '已到访', '到访率(%)']
+    
+    # 样式
+    header_font = Font(bold=True, color='FFFFFF', size=11)
+    header_fill = PatternFill(start_color='4F81BD', end_color='4F81BD', fill_type='solid')
+    header_alignment = Alignment(horizontal='center', vertical='center')
+    thin_border = Border(
+        left=Side(style='thin', color='CCCCCC'),
+        right=Side(style='thin', color='CCCCCC'),
+        top=Side(style='thin', color='CCCCCC'),
+        bottom=Side(style='thin', color='CCCCCC')
+    )
+    
+    # 写入表头
+    for col_idx, header in enumerate(headers, 1):
+        cell = ws.cell(row=1, column=col_idx, value=header)
+        cell.font = header_font
+        cell.fill = header_fill
+        cell.alignment = header_alignment
+        cell.border = thin_border
+    
+    # 写入数据
+    for row_idx, stat in enumerate(stats, 2):
+        ws.cell(row=row_idx, column=1, value=stat.get('continent', '')).border = thin_border
+        ws.cell(row=row_idx, column=2, value=stat.get('total', 0)).border = thin_border
+        ws.cell(row=row_idx, column=3, value=stat.get('cultural', 0)).border = thin_border
+        ws.cell(row=row_idx, column=4, value=stat.get('natural', 0)).border = thin_border
+        ws.cell(row=row_idx, column=5, value=stat.get('mixed', 0)).border = thin_border
+        ws.cell(row=row_idx, column=6, value=stat.get('visited', 0)).border = thin_border
+        ws.cell(row=row_idx, column=7, value=stat.get('visited_percent', 0)).border = thin_border
+    
+    # 设置列宽
+    column_widths = [12, 8, 10, 10, 10, 10, 12]
+    for col_idx, width in enumerate(column_widths, 1):
+        ws.column_dimensions[get_column_letter(col_idx)].width = width
+    
+    # 冻结首行
+    ws.freeze_panes = 'A2'
+    
+    # 保存到临时文件
+    with tempfile.NamedTemporaryFile(delete=False, suffix=".xlsx") as tmp:
+        tmp_path = tmp.name
+    
+    wb.save(tmp_path)
+    wb.close()
+    
+    return FileResponse(
+        tmp_path,
+        filename="world_heritage_continent_stats.xlsx",
+        media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+    )
+
+
 # ========== 管理端API ==========
 
 
@@ -405,8 +485,14 @@ async def analyze_import(file: UploadFile = File(...)):
                 to_add.append(h)
             else:
                 # 只有当字段有实际变化时才视为更新
-                if compare_heritage(current_sites[num], h)['changed_fields']:
-                    to_update.append(h)
+                diff = compare_heritage(current_sites[num], h)
+                if diff['changed_fields']:
+                    to_update.append({
+                        'heritage': h,
+                        'changed_fields': diff['changed_fields'],
+                        'old_values': diff['old_values'],
+                        'new_values': diff['new_values'],
+                    })
 
         # 判断删除（数据库中有但Excel中没有的）
         for num, s in current_sites.items():
@@ -426,11 +512,14 @@ async def analyze_import(file: UploadFile = File(...)):
                 "additions": [h.to_dict() for h in to_add],
                 "updates": [
                     {
-                        "unique_number": h.unique_number,
-                        "name_zh": h.name_zh,
-                        "name_en": h.name_en,
+                        "unique_number": item['heritage'].unique_number,
+                        "name_zh": item['heritage'].name_zh,
+                        "name_en": item['heritage'].name_en,
+                        "changed_fields": item['changed_fields'],
+                        "old_values": item['old_values'],
+                        "new_values": item['new_values'],
                     }
-                    for h in to_update
+                    for item in to_update
                 ],
                 "deletions": [
                     {
@@ -453,11 +542,16 @@ async def confirm_import(
 ):
     """确认执行导入"""
     import json
+    import logging
+
+    logger = logging.getLogger(__name__)
 
     changes_dict = json.loads(changes)
     add_numbers = set(changes_dict.get("add_unique_numbers", []))
     update_numbers = set(changes_dict.get("update_unique_numbers", []))
     delete_numbers = set(changes_dict.get("delete_unique_numbers", []))
+
+    logger.info(f"开始导入: 新增 {len(add_numbers)}, 更新 {len(update_numbers)}, 删除 {len(delete_numbers)}")
 
     with tempfile.NamedTemporaryFile(delete=False, suffix=".xlsx") as tmp:
         content = await file.read()
@@ -469,22 +563,36 @@ async def confirm_import(
 
         stats = {"added": 0, "updated": 0, "deleted": 0}
 
-        # 处理新增
+        # 收集需要新增和更新的记录
+        to_add_list = []
+        to_update_list = []
+
         for heritage in parse_result.valid_heritages:
             if heritage.unique_number in add_numbers:
-                container.heritage_manager.add(heritage)
-                stats["added"] += 1
+                to_add_list.append(heritage)
+            elif heritage.unique_number in update_numbers:
+                to_update_list.append(heritage)
 
-        # 处理更新
-        for heritage in parse_result.valid_heritages:
-            if heritage.unique_number in update_numbers:
-                container.heritage_manager.update(heritage)
-                stats["updated"] += 1
+        # 批量新增（使用 bulk_insert，内部已支持 upsert）
+        if to_add_list:
+            logger.info(f"批量新增 {len(to_add_list)} 条记录...")
+            container.heritage_manager.bulk_insert(to_add_list)
+            stats["added"] = len(to_add_list)
+            logger.info(f"新增完成")
 
-        # 处理删除
+        # 批量更新（也使用 bulk_insert，因为已改为 upsert）
+        if to_update_list:
+            logger.info(f"批量更新 {len(to_update_list)} 条记录...")
+            container.heritage_manager.bulk_insert(to_update_list)
+            stats["updated"] = len(to_update_list)
+            logger.info(f"更新完成")
+
+        # 处理删除（逐条删除，通常数量较少）
         for num in delete_numbers:
             if container.heritage_manager.delete(num):
                 stats["deleted"] += 1
+
+        logger.info(f"导入完成: 新增 {stats['added']}, 更新 {stats['updated']}, 删除 {stats['deleted']}")
 
         return {
             "success": True,
@@ -496,6 +604,7 @@ async def confirm_import(
             },
         }
     except Exception as e:
+        logger.error(f"导入失败: {str(e)}", exc_info=True)
         return JSONResponse(
             status_code=500, content={"success": False, "error": str(e)}
         )
