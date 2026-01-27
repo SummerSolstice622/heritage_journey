@@ -1,7 +1,8 @@
 import axios from 'axios'
 
+// 开发环境直连后端，生产环境使用环境变量配置的 API 地址
 const api = axios.create({
-  baseURL: '',
+  baseURL: import.meta.env.VITE_API_URL || 'http://127.0.0.1:5001',
   timeout: 60000  // 60秒超时，用于导入大文件
 })
 
@@ -61,9 +62,21 @@ export const heritageAPI = {
     return api.get('/heritage/visit-stats-by-year')
   },
 
+  // 获取按洲统计的遗产数据
+  getContinentStats(visitedOnly = false) {
+    return api.get('/heritage/continent-stats', { params: { visited_only: visitedOnly } })
+  },
+
   // 导出国家统计到 xlsx
   exportCountryStats() {
     return api.get('/heritage/country-stats/export', {
+      responseType: 'blob'
+    })
+  },
+
+  // 导出洲际统计到 xlsx
+  exportContinentStats() {
+    return api.get('/heritage/continent-stats/export', {
       responseType: 'blob'
     })
   },

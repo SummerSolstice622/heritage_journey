@@ -106,6 +106,12 @@ class FundQueryService:
                 key=lambda x: x.fund_rate if x.fund_rate is not None else 999,
                 reverse=reverse
             )
+        elif sort_by == "return_1d":
+            return sorted(
+                funds,
+                key=lambda x: x.return_1d if x.return_1d is not None else -999,
+                reverse=reverse
+            )
         elif sort_by == "return_1y":
             return sorted(
                 funds,

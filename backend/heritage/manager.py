@@ -125,6 +125,10 @@ class HeritageManager:
     def get_visit_stats_by_year(self) -> List[Dict[str, Any]]:
         return self._stats_service.get_visit_stats_by_year()
 
+    async def get_continent_stats(self, visited_only: bool = False) -> List[Dict[str, Any]]:
+        """获取按洲统计的遗产数据"""
+        return await self._stats_service.get_continent_stats(visited_only)
+
     # ========== 访问记录操作（委托给 VisitService）==========
     def add_visit(self, unique_number: int, visit_date: str) -> bool:
         return self._visit_service.add_visit(unique_number, visit_date)

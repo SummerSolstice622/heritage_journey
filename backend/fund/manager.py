@@ -148,6 +148,25 @@ class FundManager:
         await self._loader.load_all_funds()
         return self._filter_options.get_available_currencies(index_names, fund_types, category)
 
+    async def get_linked_filter_options(
+        self,
+        is_qdii: Optional[bool] = None,
+        index_names: Optional[List[str]] = None,
+        fund_types: Optional[List[str]] = None,
+        category: Optional[str] = None,
+        currency: Optional[str] = None,
+    ) -> Dict[str, Any]:
+        """获取联动筛选选项"""
+        await self._ensure_initialized()
+        await self._loader.load_all_funds()
+        return self._filter_options.get_linked_filter_options(
+            is_qdii=is_qdii,
+            index_names=index_names,
+            fund_types=fund_types,
+            category=category,
+            currency=currency,
+        )
+
     def _get_type_stats(self, funds) -> Dict[str, int]:
         """统计基金类型分布"""
         stats = {}

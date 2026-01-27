@@ -56,22 +56,39 @@ class SupabaseHeritageDB(BaseHeritageDB):
         )
 
     def get_all(self) -> List[WorldHeritage]:
-        """查询全量遗产"""
-        result = self.client.table('heritage_sites').select('*').order('unique_number').execute()
+        """查询全量遗产（处理 Supabase 默认 1000 条限制）"""
         results = []
-        for row in result.data or []:
-            heritage = self._row_to_heritage(row)
-            results.append(heritage)
+        page_size = 1000
+        offset = 0
+        
+        while True:
+            result = self.client.table('heritage_sites').select('*').order(
+                'unique_number'
+            ).range(offset, offset + page_size - 1).execute()
+            
+            rows = result.data or []
+            for row in rows:
+                heritage = self._row_to_heritage(row)
+                results.append(heritage)
+            
+            # 如果返回的数据少于 page_size，说明已经是最后一页
+            if len(rows) < page_size:
+                break
+            offset += page_size
+        
         return results
 
     def bulk_insert(self, heritages: List[WorldHeritage]) -> None:
-        """批量新增遗产"""
+        """批量新增或更新遗产（upsert）"""
         data = [h.to_dict() for h in heritages]
         # Supabase限制每批1000条
         BATCH_SIZE = 1000
         for i in range(0, len(data), BATCH_SIZE):
             batch = data[i:i + BATCH_SIZE]
-            self.client.table('heritage_sites').insert(batch).execute()
+            # 使用 upsert，如果 unique_number 已存在则更新
+            self.client.table('heritage_sites').upsert(
+                batch, on_conflict='unique_number'
+            ).execute()
 
     def update(self, heritage: WorldHeritage) -> None:
         """单条更新遗产"""

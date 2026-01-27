@@ -3,8 +3,8 @@
     <!-- 顶部导航 -->
     <AppHeader 
       :stats="pageStats" 
-      title="国家统计"
-      subtitle="各国世界遗产分布统计"
+      title="地区统计"
+      subtitle="世界遗产地区分布统计"
       :show-actions="false"
     />
 
@@ -14,10 +14,12 @@
         <!-- 结果统计 -->
         <div class="result-bar">
           <div class="result-info">
-            <span class="result-count">共 <strong>{{ countryStats.length }}</strong> 个国家/地区拥有世界遗产</span>
-          </div>
-          <div class="result-actions">
-            <el-button type="primary" size="small" @click="handleExport">
+            <el-select v-model="viewMode" style="width: 120px; margin-right: 16px;" @change="handleViewChange">
+              <el-option label="按国家" value="country" />
+              <el-option label="按洲际" value="continent" />
+            </el-select>
+            <span class="result-count">共 <strong>{{ currentStats.length }}</strong> 个{{ viewMode === 'country' ? '国家/地区' : '洲' }}拥有世界遗产</span>
+            <el-button type="primary" size="small" @click="handleExport" style="margin-left: 16px;">
               <el-icon><Download /></el-icon>
               导出Excel
             </el-button>
@@ -36,8 +38,8 @@
             max-height="calc(100vh - 360px)"
           >
             <el-table-column 
-              prop="country" 
-              label="国家/地区" 
+              :prop="viewMode === 'country' ? 'country' : 'continent'" 
+              :label="viewMode === 'country' ? '国家/地区' : '洲'" 
               width="180"
               sortable="custom"
               fixed
@@ -90,6 +92,7 @@
               </template>
             </el-table-column>
             <el-table-column 
+              v-if="viewMode === 'country'"
               prop="danger" 
               label="濒危遗产" 
               width="100"
@@ -102,6 +105,7 @@
               </template>
             </el-table-column>
             <el-table-column 
+              v-if="viewMode === 'country'"
               prop="transboundary" 
               label="跨国遗产" 
               width="100"
@@ -162,13 +166,21 @@ export default {
   },
   setup() {
     const countryStats = ref([])
+    const continentStats = ref([])
     const loading = ref(false)
     const sortProp = ref('total')
     const sortOrder = ref('descending')
+    const viewMode = ref('country')
+
+    // 当前显示的数据
+    const currentStats = computed(() => {
+      return viewMode.value === 'country' ? countryStats.value : continentStats.value
+    })
 
     // 为 AppHeader 提供统计数据
     const pageStats = computed(() => {
-      if (!countryStats.value || countryStats.value.length === 0) {
+      const stats = currentStats.value
+      if (!stats || stats.length === 0) {
         return {
           total_heritage_sites: 0,
           visited_heritage_sites: 0,
@@ -176,16 +188,16 @@ export default {
           by_category: { C: 0, N: 0, M: 0 }
         }
       }
-      const totalHeritage = countryStats.value.reduce((sum, c) => sum + (c.total || 0), 0)
-      const visitedHeritage = countryStats.value.reduce((sum, c) => sum + (c.visited || 0), 0)
+      const totalHeritage = stats.reduce((sum, c) => sum + (c.total || 0), 0)
+      const visitedHeritage = stats.reduce((sum, c) => sum + (c.visited || 0), 0)
       return {
         total_heritage_sites: totalHeritage,
         visited_heritage_sites: visitedHeritage,
         total_countries: countryStats.value.length,
         by_category: {
-          C: countryStats.value.reduce((sum, c) => sum + (c.cultural || 0), 0),
-          N: countryStats.value.reduce((sum, c) => sum + (c.natural || 0), 0),
-          M: countryStats.value.reduce((sum, c) => sum + (c.mixed || 0), 0)
+          C: stats.reduce((sum, c) => sum + (c.cultural || 0), 0),
+          N: stats.reduce((sum, c) => sum + (c.natural || 0), 0),
+          M: stats.reduce((sum, c) => sum + (c.mixed || 0), 0)
         }
       }
     })
@@ -203,8 +215,27 @@ export default {
       }
     }
 
+    const fetchContinentStats = async () => {
+      loading.value = true
+      try {
+        const response = await heritageAPI.getContinentStats(false)
+        continentStats.value = response.data?.data || []
+      } catch (error) {
+        console.error('获取洲际统计失败:', error)
+        continentStats.value = []
+      } finally {
+        loading.value = false
+      }
+    }
+
+    const handleViewChange = () => {
+      if (viewMode.value === 'continent' && continentStats.value.length === 0) {
+        fetchContinentStats()
+      }
+    }
+
     const sortedStats = computed(() => {
-      const data = [...countryStats.value]
+      const data = [...currentStats.value]
       if (!sortProp.value) return data
       
       data.sort((a, b) => {
@@ -244,14 +275,27 @@ export default {
     // 导出Excel
     const handleExport = async () => {
       try {
-        const response = await heritageAPI.exportCountryStats()
-        const blob = response.data
-        const url = window.URL.createObjectURL(blob)
-        const link = document.createElement('a')
-        link.href = url
-        link.download = '世界遗产国家统计.xlsx'
-        link.click()
-        window.URL.revokeObjectURL(url)
+        if (viewMode.value === 'continent') {
+          // 导出洲际统计
+          const response = await heritageAPI.exportContinentStats()
+          const blob = response.data
+          const url = window.URL.createObjectURL(blob)
+          const link = document.createElement('a')
+          link.href = url
+          link.download = '世界遗产洲际统计.xlsx'
+          link.click()
+          window.URL.revokeObjectURL(url)
+        } else {
+          // 导出国家统计
+          const response = await heritageAPI.exportCountryStats()
+          const blob = response.data
+          const url = window.URL.createObjectURL(blob)
+          const link = document.createElement('a')
+          link.href = url
+          link.download = '世界遗产国家统计.xlsx'
+          link.click()
+          window.URL.revokeObjectURL(url)
+        }
       } catch (error) {
         console.error('导出失败:', error)
       }
@@ -263,9 +307,13 @@ export default {
 
     return {
       countryStats,
+      continentStats,
+      currentStats,
       loading,
       pageStats,
       sortedStats,
+      viewMode,
+      handleViewChange,
       handleSortChange,
       getProgressColor,
       handleExport

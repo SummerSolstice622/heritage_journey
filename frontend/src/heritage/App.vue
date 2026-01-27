@@ -170,7 +170,11 @@ export default {
     const {
       showDatePicker, showUnvisitConfirm, selectedSite,
       toggleVisit, confirmVisit, confirmUnvisit, openDatePicker
-    } = useVisit(() => fetchStats())
+    } = useVisit(() => {
+      // 访问状态变化后，刷新统计和下拉框选项（传递当前筛选条件）
+      fetchStats()
+      fetchFilterOptions(filters)
+    })
 
     // 编辑访问日期
     const editVisitDate = (site) => {

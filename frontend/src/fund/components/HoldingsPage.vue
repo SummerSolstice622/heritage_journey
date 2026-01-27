@@ -582,10 +582,10 @@ export default {
 }
 
 .positive {
-  color: #10b981;
+  color: #ef4444;  /* 红色 - 正收益 */
 }
 
 .negative {
-  color: #ef4444;
+  color: #10b981;  /* 绿色 - 负收益 */
 }
 </style>

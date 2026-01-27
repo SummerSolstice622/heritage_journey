@@ -314,12 +314,8 @@ export default {
         results.forEach(({ period, data }) => {
           for (const [code, result] of Object.entries(data)) {
             if (fundData[code] && result.success) {
-              // 有分红用累计净值收益率，没有分红用单位净值收益率
-              if (result.has_dividends && result.ac_nav_return_rate) {
-                fundData[code][period.key] = result.ac_nav_return_rate
-              } else {
-                fundData[code][period.key] = result.return_rate
-              }
+              // 直接使用后端返回的 display_return_rate
+              fundData[code][period.key] = result.display_return_rate
             }
           }
         })
@@ -336,16 +332,22 @@ export default {
         if (totalResponse.data.success) {
           for (const [code, result] of Object.entries(totalResponse.data.data)) {
             if (fundData[code] && result.success) {
-              if (result.has_dividends && result.ac_nav_return_rate) {
-                fundData[code].total_return = result.ac_nav_return_rate
-              } else {
-                fundData[code].total_return = result.return_rate
-              }
+              // 直接使用后端返回的 display_return_rate
+              fundData[code].total_return = result.display_return_rate
             }
           }
         }
 
-        tableData.value = Object.values(fundData)
+        // 过滤掉所有期间都没有数据的基金（未成立或数据缺失）
+        const filteredData = Object.values(fundData).filter(row => {
+          // 检查是否至少有一个期间有数据
+          const hasAnyPeriodData = periodColumns.value.some(col => 
+            row[col.key] !== null && row[col.key] !== undefined
+          )
+          return hasAnyPeriodData
+        })
+
+        tableData.value = filteredData
 
       } catch (error) {
         console.error('计算收益失败:', error)
@@ -474,11 +476,11 @@ export default {
 }
 
 .positive {
-  color: #10b981;
+  color: #ef4444;  /* 红色 - 正收益 */
 }
 
 .negative {
-  color: #ef4444;
+  color: #10b981;  /* 绿色 - 负收益 */
 }
 
 .total-return {

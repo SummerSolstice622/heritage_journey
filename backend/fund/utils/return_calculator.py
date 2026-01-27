@@ -8,6 +8,24 @@ from datetime import datetime
 from typing import Any, Dict, List, Optional, Tuple
 
 from ..api.client import get_client
+from ..east_money import get_client as get_east_money_client
+
+
+async def get_fund_dividends(fund_code: str) -> List[Dict[str, Any]]:
+    """
+    获取基金分红历史数据
+
+    Args:
+        fund_code: 基金代码
+
+    Returns:
+        List[Dict]: 分红列表 [{ 'date': 'YYYY-MM-DD', 'dividend': 0.59 }, ...]
+        date 为除息日
+    """
+    client = await get_east_money_client()
+    raw_dividends = await client.get_fund_dividends(fund_code)
+    
+    return [{'date': d[0], 'dividend': d[1]} for d in raw_dividends]
 
 
 async def get_fund_nav_history(fund_code: str) -> List[Dict[str, Any]]:
@@ -141,21 +159,32 @@ def find_nav_by_date(
         use_ac_nav: 是否优先使用累计净值
 
     Returns:
-        {'nav': xxx, 'ac_nav': xxx}，未找到返回 {'nav': None, 'ac_nav': None}
+        {'nav': xxx, 'ac_nav': xxx, 'date': 'YYYY-MM-DD'}，未找到返回 {'nav': None, 'ac_nav': None, 'date': None}
     """
     # 按日期排序
     sorted_nav = sorted(nav_history, key=lambda x: x['date'])
 
     if not sorted_nav:
-        return {'nav': None, 'ac_nav': None}
+        return {'nav': None, 'ac_nav': None, 'date': None}
 
-    result = {'nav': None, 'ac_nav': None}
+    result = {'nav': None, 'ac_nav': None, 'date': None}
+    last_valid_ac_nav = None  # 记录最后一个有效的累计净值
+    last_valid_ac_nav_date = None
+    
     for item in sorted_nav:
+        # 更新最后有效的累计净值
+        if use_ac_nav and item.get('ac_nav') and item['ac_nav'] > 0:
+            last_valid_ac_nav = item['ac_nav']
+            last_valid_ac_nav_date = item['date']
+        
         if item['date'] <= target_date:
             result['nav'] = item['nav']
-            # 如果启用且有累计净值数据，则使用累计净值
+            result['date'] = item['date']
+            # 如果当天有累计净值，使用当天的；否则使用最后一个有效的
             if use_ac_nav and item.get('ac_nav') and item['ac_nav'] > 0:
                 result['ac_nav'] = item['ac_nav']
+            elif use_ac_nav and last_valid_ac_nav:
+                result['ac_nav'] = last_valid_ac_nav
             elif not use_ac_nav:
                 result['ac_nav'] = None
         else:
@@ -165,6 +194,7 @@ def find_nav_by_date(
     if result['nav'] is None and sorted_nav:
         first_item = sorted_nav[0]
         result['nav'] = first_item['nav']
+        result['date'] = first_item['date']
         if use_ac_nav and first_item.get('ac_nav') and first_item['ac_nav'] > 0:
             result['ac_nav'] = first_item['ac_nav']
 
@@ -237,15 +267,28 @@ async def calculate_period_return(
     # 使用单位净值计算收益率
     return_rate = calculate_return(start_data['nav'], end_data['nav'])
 
+    # 获取分红数据，判断期间是否有分红
+    dividends = await get_fund_dividends(fund_code)
+    period_dividends = [
+        d for d in dividends 
+        if actual_start_date < d['date'] <= end_date
+    ]
+    has_dividends = len(period_dividends) > 0
+
     # 如果有累计净值数据，计算累计净值收益率
     ac_nav_return_rate = None
-    has_dividends = False
     if use_ac_nav and start_data['ac_nav'] and end_data['ac_nav']:
         ac_nav_return_rate = calculate_return(start_data['ac_nav'], end_data['ac_nav'])
-        # 判断是否有分红：如果 ac_nav 和 nav 的差异在起始和结束日期不同，说明有分红
-        start_diff = (start_data['ac_nav'] or 0) - (start_data['nav'] or 0)
-        end_diff = (end_data['ac_nav'] or 0) - (end_data['nav'] or 0)
-        has_dividends = abs(end_diff - start_diff) > 0.01
+
+    # 计算分红再投资收益率（官网方式）
+    reinvest_return_rate = None
+    if has_dividends:
+        reinvest_return_rate = _calculate_reinvest_return_sync(
+            nav_history, actual_start_date, end_date, start_data, end_data, period_dividends
+        )
+
+    # 确定最终显示的收益率：优先分红再投资，否则单位净值
+    display_return_rate = reinvest_return_rate if reinvest_return_rate is not None else return_rate
 
     result = {
         'success': True,
@@ -255,14 +298,84 @@ async def calculate_period_return(
         'start_nav': start_data['nav'],
         'end_nav': end_data['nav'],
         'return_rate': return_rate,
-        'has_dividends': has_dividends
+        'has_dividends': has_dividends,
+        'display_return_rate': display_return_rate,  # 最终显示的收益率
     }
 
     # 如果有累计净值数据，添加累计净值收益率
     if ac_nav_return_rate is not None:
         result['ac_nav_return_rate'] = ac_nav_return_rate
 
+    # 如果有分红再投资收益率，添加到结果中（这是官网的计算方式）
+    if reinvest_return_rate is not None:
+        result['reinvest_return_rate'] = reinvest_return_rate
+
     return result
+
+
+def _calculate_reinvest_return_sync(
+    nav_history: List[Dict],
+    start_date: str,
+    end_date: str,
+    start_data: Dict,
+    end_data: Dict,
+    period_dividends: List[Dict]
+) -> Optional[float]:
+    """
+    计算分红再投资收益率（官网方式）- 同步版本
+    
+    假设初始持有1份基金，分红时按除息日净值再投资
+    最终收益率 = (期末总份额 × 期末净值 - 期初净值) / 期初净值 × 100%
+    
+    Args:
+        nav_history: 净值历史
+        start_date: 开始日期
+        end_date: 结束日期
+        start_data: 起始日净值数据
+        end_data: 结束日净值数据
+        period_dividends: 期间分红列表
+    
+    Returns:
+        分红再投资收益率（百分比），无分红或计算失败返回 None
+    """
+    if not start_data['nav'] or not end_data['nav']:
+        return None
+    
+    if not period_dividends:
+        return None
+    
+    # 计算分红再投资
+    # 初始持有 1 份
+    shares = 1.0
+    
+    for div in period_dividends:
+        div_date = div['date']
+        div_amount = div['dividend']
+        
+        # 查找除息日的净值（用于计算再投资份额）
+        # 如果当天没有净值，使用前一天的
+        div_nav = None
+        for item in nav_history:
+            if item['date'] <= div_date:
+                div_nav = item['nav']
+            else:
+                break
+        
+        if div_nav and div_nav > 0:
+            # 分红金额 = 持有份额 × 每份分红
+            total_dividend = shares * div_amount
+            # 再投资份额 = 分红金额 / 除息日净值
+            reinvest_shares = total_dividend / div_nav
+            shares += reinvest_shares
+    
+    # 期末总价值 = 总份额 × 期末净值
+    end_value = shares * end_data['nav']
+    # 期初价值 = 1 × 期初净值
+    start_value = start_data['nav']
+    
+    # 收益率
+    return_rate = (end_value - start_value) / start_value * 100
+    return round(return_rate, 2)
 
 
 async def calculate_multiple_funds_return(

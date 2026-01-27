@@ -118,10 +118,43 @@ class EastMoneyClient:
 
         return await self._request_with_retry(url)
 
+    async def get_fund_dividends(self, fund_code: str) -> List[Tuple[str, float]]:
+        """
+        获取基金分红历史数据
+
+        Args:
+            fund_code: 基金代码
+
+        Returns:
+            List[Tuple]: 分红列表 [(除息日, 每份分红金额), ...]
+        """
+        url = f"http://fundf10.eastmoney.com/fhsp_{fund_code}.html"
+        text = await self._request_with_retry(url, timeout=10)
+        
+        if not text:
+            return []
+        
+        # 解析分红表格
+        # 格式: <td>2020年</td><td>2020-01-10</td><td>2020-01-09</td><td>每份派现金0.4000元</td>
+        # 第三个 td 是除息日，第四个 td 是分红金额
+        pattern = r'<tr><td>\d{4}年</td><td>[^<]+</td><td>(\d{4}-\d{2}-\d{2})</td><td>每份派现金([\d.]+)元</td>'
+        matches = re.findall(pattern, text)
+        
+        dividends = []
+        for date_str, amount_str in matches:
+            try:
+                dividends.append((date_str, float(amount_str)))
+            except ValueError:
+                continue
+        
+        # 按日期排序
+        dividends.sort(key=lambda x: x[0])
+        return dividends
+
 
 # 单例客户端
 _client: Optional[EastMoneyClient] = None
-
+ 
 
 async def get_client() -> EastMoneyClient:
     """获取东方财富客户端单例"""

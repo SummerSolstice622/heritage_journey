@@ -105,6 +105,87 @@ class TestYearReturn:
         assert "year" in data
 
 
+class TestGuotaiNasdaqYearReturn:
+    """
+    国泰纳斯达克100指数(160213)年收益率测试
+    确保分红再投资收益率计算正确，与官网一致
+    """
+
+    FUND_CODE = "160213"
+    
+    # 官网数据（作为参照标准）
+    EXPECTED_RETURNS = {
+        2020: 36.97,
+        2021: 22.99,
+        2022: -28.14,
+        2023: 56.33,
+        2024: 25.86,
+        2025: 16.11,
+    }
+    
+    # 允许的误差范围
+    TOLERANCE = 0.1
+
+    def test_2020_return(self, client):
+        """测试2020年收益率 - 有分红"""
+        response = client.get(f"/fund/year-return/{self.FUND_CODE}", params={"year": 2020})
+        assert response.status_code == 200
+        data = response.json()
+        assert data["success"] is True
+        assert abs(data["display_return_rate"] - self.EXPECTED_RETURNS[2020]) < self.TOLERANCE
+
+    def test_2021_return(self, client):
+        """测试2021年收益率 - 无分红"""
+        response = client.get(f"/fund/year-return/{self.FUND_CODE}", params={"year": 2021})
+        assert response.status_code == 200
+        data = response.json()
+        assert data["success"] is True
+        assert abs(data["display_return_rate"] - self.EXPECTED_RETURNS[2021]) < self.TOLERANCE
+
+    def test_2022_return(self, client):
+        """测试2022年收益率 - 负收益"""
+        response = client.get(f"/fund/year-return/{self.FUND_CODE}", params={"year": 2022})
+        assert response.status_code == 200
+        data = response.json()
+        assert data["success"] is True
+        assert abs(data["display_return_rate"] - self.EXPECTED_RETURNS[2022]) < self.TOLERANCE
+
+    def test_2023_return(self, client):
+        """测试2023年收益率"""
+        response = client.get(f"/fund/year-return/{self.FUND_CODE}", params={"year": 2023})
+        assert response.status_code == 200
+        data = response.json()
+        assert data["success"] is True
+        assert abs(data["display_return_rate"] - self.EXPECTED_RETURNS[2023]) < self.TOLERANCE
+
+    def test_2024_return(self, client):
+        """测试2024年收益率"""
+        response = client.get(f"/fund/year-return/{self.FUND_CODE}", params={"year": 2024})
+        assert response.status_code == 200
+        data = response.json()
+        assert data["success"] is True
+        assert abs(data["display_return_rate"] - self.EXPECTED_RETURNS[2024]) < self.TOLERANCE
+
+    def test_2025_return(self, client):
+        """测试2025年收益率 - 有分红"""
+        response = client.get(f"/fund/year-return/{self.FUND_CODE}", params={"year": 2025})
+        assert response.status_code == 200
+        data = response.json()
+        assert data["success"] is True
+        assert abs(data["display_return_rate"] - self.EXPECTED_RETURNS[2025]) < self.TOLERANCE
+
+    def test_all_years_consistency(self, client):
+        """测试所有年份的收益率一致性"""
+        for year, expected in self.EXPECTED_RETURNS.items():
+            response = client.get(f"/fund/year-return/{self.FUND_CODE}", params={"year": year})
+            assert response.status_code == 200, f"Year {year} request failed"
+            data = response.json()
+            assert data["success"] is True, f"Year {year} calculation failed"
+            actual = data["display_return_rate"]
+            assert abs(actual - expected) < self.TOLERANCE, \
+                f"Year {year}: expected {expected}%, got {actual}%"
+
+
 class TestMonthReturn:
     """Test cases for GET /fund/month-return/{fund_code} endpoint"""
 
