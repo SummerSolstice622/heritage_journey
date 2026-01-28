@@ -2,7 +2,7 @@ import axios from 'axios'
 
 // 开发环境直连后端，生产环境使用环境变量配置的 API 地址
 const api = axios.create({
-  baseURL: import.meta.env.VITE_API_URL || 'http://127.0.0.1:5001',
+  baseURL: import.meta.env.VITE_API_URL,
   timeout: 60000  // 60秒超时，用于导入大文件
 })
 

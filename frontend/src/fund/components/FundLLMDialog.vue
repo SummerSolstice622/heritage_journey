@@ -29,8 +29,9 @@
 </template>
 
 <script>
-import { ref, computed, watch } from 'vue'
+import { computed, watch } from 'vue'
 import { Loading, Refresh } from '@element-plus/icons-vue'
+import { useFundChat } from '../composables/useFundChat'
 
 export default {
   name: 'FundLLMDialog',
@@ -42,14 +43,13 @@ export default {
   },
   emits: ['update:modelValue'],
   setup(props, { emit }) {
-    const content = ref('')
-    const loading = ref(false)
-    
+    const { content, loading, fetchInfo } = useFundChat()
+
     const visible = computed({
       get: () => props.modelValue,
       set: (val) => emit('update:modelValue', val)
     })
-    
+
     // 简单的 Markdown 渲染
     const renderedContent = computed(() => {
       let html = content.value
@@ -76,39 +76,9 @@ export default {
       }).join('')
       return html
     })
-    
-    const fetchInfo = async () => {
-      if (!props.fundCode || !props.fundName) return
 
-      loading.value = true
-      content.value = ''
-
-      try {
-        const response = await fetch('/llm/fund/chat', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            code: props.fundCode,
-            name: props.fundName
-          })
-        })
-
-        const data = await response.json()
-        if (data.success) {
-          content.value = data.content || ''
-        } else {
-          content.value = '获取信息失败，请稍后重试。'
-        }
-      } catch (error) {
-        console.error('LLM 请求失败:', error)
-        content.value = '获取信息失败，请稍后重试。'
-      } finally {
-        loading.value = false
-      }
-    }
-    
     const refresh = () => {
-      fetchInfo()
+      fetchInfo(props.fundCode, props.fundName)
     }
 
     const handleClose = () => {
@@ -118,10 +88,10 @@ export default {
     // 打开时自动获取
     watch(() => props.modelValue, (val) => {
       if (val) {
-        fetchInfo()
+        fetchInfo(props.fundCode, props.fundName)
       }
     })
-    
+
     return {
       visible,
       content,
