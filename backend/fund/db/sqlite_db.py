@@ -6,6 +6,10 @@ import sqlite3
 from typing import Any, Dict, List, Optional
 from datetime import datetime
 
+# 加载 .env 文件
+from dotenv import load_dotenv
+load_dotenv(os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(__file__))), '.env'))
+
 from .base import BaseHoldingDB, BaseSnapshotDB, FundHolding, HoldingSnapshot
 
 # 从环境变量获取数据库路径

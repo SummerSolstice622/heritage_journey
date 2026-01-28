@@ -1,7 +1,7 @@
-import { ref, computed } from 'vue'
-import axios from 'axios'
+import { ref } from 'vue'
+import { api } from '@/api'
 
-const API_BASE = (import.meta.env.VITE_API_URL || 'http://127.0.0.1:5001') + '/fund'
+const API_BASE = '/fund'
 
 export function useFilterOptions() {
   const indices = ref([])
@@ -34,7 +34,7 @@ export function useFilterOptions() {
         params.append('is_qdii', currentFilters.value.isQdii)
       }
 
-      const response = await axios.get(`${API_BASE}/filter-options?${params}`)
+      const response = await api.get(`${API_BASE}/filter-options?${params}`)
 
       if (response.data.success) {
         indices.value = [...response.data.indices, { name: '其他' }]
@@ -76,7 +76,7 @@ export function useFilterOptions() {
         params.append('currency', currentFilters.value.currency)
       }
       
-      const response = await axios.get(`${API_BASE}/linked-filter-options?${params}`)
+      const response = await api.get(`${API_BASE}/linked-filter-options?${params}`)
       if (response.data.success) {
         indices.value = [...response.data.indices, { name: '其他' }]
         const types = response.data.fund_types || []

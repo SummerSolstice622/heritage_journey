@@ -106,7 +106,7 @@
           <el-table-column label="操作" width="120" fixed="right">
             <template #default="{ row }">
               <el-button type="primary" link size="small" @click="showEditDialog(row)">编辑</el-button>
-              <el-button type="danger" link size="small" @click="deleteHolding(row)">删除</el-button>
+              <el-button type="danger" link size="small" @click="onDeleteHolding(row)">删除</el-button>
             </template>
           </el-table-column>
         </el-table>
@@ -141,20 +141,31 @@
 </template>
 
 <script>
-import { ref, computed, onMounted, onUnmounted, nextTick, watch } from 'vue'
+import { ref, onMounted, onUnmounted, nextTick } from 'vue'
 import { Plus } from '@element-plus/icons-vue'
 import { ElMessageBox, ElMessage } from 'element-plus'
 import * as echarts from 'echarts'
-import axios from 'axios'
+import { useFundHoldings } from '@/fund/composables/useFundHoldings'
 
 export default {
   name: 'HoldingsPage',
   components: { Plus },
   setup() {
-    const holdings = ref([])
-    const summary = ref(null)
-    const loading = ref(false)
-    const chartLoading = ref(false)
+    // 使用 composable
+    const {
+      holdings,
+      summary,
+      loading,
+      chartLoading,
+      fetchHoldings,
+      fetchChartData,
+      fetchFundInfo,
+      addHolding,
+      updateHolding,
+      deleteHolding,
+      getDefaultForm
+    } = useFundHoldings()
+
     const dialogVisible = ref(false)
     const editingHolding = ref(null)
     const saving = ref(false)
@@ -166,19 +177,13 @@ export default {
     const timeRange = ref('1Y')
     const customDateRange = ref([])
 
-    const form = ref({
-      fund_code: '',
-      fund_name: '',
-      shares: 0,
-      cost_price: 0,
-      purchase_date: ''
-    })
+    const form = ref(getDefaultForm())
 
     // 计算日期范围
     const getDateRange = () => {
       const now = new Date()
       let startDate = new Date()
-      
+
       switch (timeRange.value) {
         case '1M':
           startDate.setMonth(now.getMonth() - 1)
@@ -202,69 +207,16 @@ export default {
           startDate.setFullYear(now.getFullYear() - 1)
           break
       }
-      
+
       return {
         startDate: startDate.toISOString().split('T')[0],
         endDate: now.toISOString().split('T')[0]
       }
     }
 
-    const fetchHoldings = async () => {
-      loading.value = true
-      try {
-        const response = await axios.get('/fund/holdings')
-        if (response.data.success) {
-          holdings.value = response.data.data
-          summary.value = response.data.summary
-        }
-      } catch (error) {
-        console.error('获取持有基金失败:', error)
-        ElMessage.error('获取持有基金失败')
-      } finally {
-        loading.value = false
-      }
-    }
-
-    const fetchChartData = async () => {
-      chartLoading.value = true
-      try {
-        const { startDate, endDate } = getDateRange()
-        const response = await axios.get('/fund/holdings/snapshots', {
-          params: { start_date: startDate, end_date: endDate }
-        })
-        if (response.data.success) {
-          chartData.value = response.data.data
-          nextTick(() => renderChart())
-        }
-      } catch (error) {
-        console.error('获取图表数据失败:', error)
-      } finally {
-        chartLoading.value = false
-      }
-    }
-
-    const fetchFundInfo = async () => {
-      if (!form.value.fund_code || form.value.fund_code.length !== 6) return
-      
-      try {
-        const response = await axios.get(`/fund/nav/${form.value.fund_code}`)
-        if (response.data.success) {
-          form.value.fund_name = response.data.name
-        }
-      } catch (error) {
-        console.error('获取基金信息失败:', error)
-      }
-    }
-
     const showAddDialog = () => {
       editingHolding.value = null
-      form.value = {
-        fund_code: '',
-        fund_name: '',
-        shares: 0,
-        cost_price: 0,
-        purchase_date: ''
-      }
+      form.value = getDefaultForm()
       dialogVisible.value = true
     }
 
@@ -289,7 +241,7 @@ export default {
       saving.value = true
       try {
         if (editingHolding.value) {
-          await axios.put(`/fund/holdings/${editingHolding.value.id}`, {
+          await updateHolding(editingHolding.value.id, {
             fund_name: form.value.fund_name,
             shares: form.value.shares,
             cost_price: form.value.cost_price,
@@ -297,7 +249,7 @@ export default {
           })
           ElMessage.success('更新成功')
         } else {
-          await axios.post('/fund/holdings', form.value)
+          await addHolding(form.value)
           ElMessage.success('添加成功')
         }
         dialogVisible.value = false
@@ -310,13 +262,12 @@ export default {
       }
     }
 
-    const deleteHolding = async (holding) => {
+    const onDeleteHolding = async (holding) => {
       try {
         await ElMessageBox.confirm(`确定要删除 ${holding.fund_name} 吗？`, '确认删除', {
           type: 'warning'
         })
-        
-        await axios.delete(`/fund/holdings/${holding.id}`)
+        await deleteHolding(holding.id)
         ElMessage.success('删除成功')
         fetchHoldings()
       } catch (error) {
@@ -453,7 +404,7 @@ export default {
       showAddDialog,
       showEditDialog,
       saveHolding,
-      deleteHolding,
+      onDeleteHolding,
       formatMoney,
       formatNumber,
       onTimeRangeChange,

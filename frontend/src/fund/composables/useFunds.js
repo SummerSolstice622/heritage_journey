@@ -1,7 +1,7 @@
 import { ref, reactive, watch } from 'vue'
-import axios from 'axios'
+import { api } from '@/api'
 
-const API_BASE = import.meta.env.VITE_API_URL + '/fund'
+const API_BASE = '/fund'
 
 export function useFunds() {
   const funds = ref([])
@@ -90,7 +90,7 @@ export function useFunds() {
         params.append('search', filters.search)
       }
 
-      const response = await axios.get(`${API_BASE}/funds?${params}`)
+      const response = await api.get(`${API_BASE}/funds?${params}`)
 
       if (response.data.success) {
         funds.value = response.data.data
