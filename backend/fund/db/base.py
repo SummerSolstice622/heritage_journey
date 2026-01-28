@@ -11,8 +11,7 @@ from datetime import datetime
 @dataclass
 class FundHolding:
     """持有基金数据类"""
-    id: Optional[int] = None          # 记录ID
-    fund_code: str = ""               # 基金代码
+    fund_code: str = ""               # 基金代码（主键）
     fund_name: str = ""               # 基金名称
     shares: float = 0.0               # 持有份额
     cost_price: float = 0.0           # 持仓成本价
@@ -22,7 +21,6 @@ class FundHolding:
 
     def to_dict(self) -> Dict[str, Any]:
         return {
-            'id': self.id,
             'fund_code': self.fund_code,
             'fund_name': self.fund_name,
             'shares': self.shares,
@@ -92,12 +90,12 @@ class BaseHoldingDB(ABC):
         pass
 
     @abstractmethod
-    def delete_holding(self, holding_id: int) -> bool:
+    def delete_holding(self, fund_code: str) -> bool:
         """
         删除持有记录
 
         Args:
-            holding_id: 记录ID
+            fund_code: 基金代码
 
         Returns:
             True表示删除成功

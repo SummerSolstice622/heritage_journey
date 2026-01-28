@@ -28,9 +28,9 @@
 </template>
 
 <script>
-import { ref, computed, watch } from 'vue'
+import { computed, watch } from 'vue'
 import { Loading, Refresh } from '@element-plus/icons-vue'
-import axios from 'axios'
+import { useHeritageChat } from '../../composables/useHeritageChat'
 
 export default {
   name: 'LLMDialog',
@@ -42,14 +42,13 @@ export default {
   },
   emits: ['update:modelValue'],
   setup(props, { emit }) {
-    const content = ref('')
-    const loading = ref(false)
-    
+    const { content, loading, fetchInfo } = useHeritageChat()
+
     const visible = computed({
       get: () => props.modelValue,
       set: (val) => emit('update:modelValue', val)
     })
-    
+
     // 简单的 Markdown 渲染
     const renderedContent = computed(() => {
       let html = content.value
@@ -74,67 +73,22 @@ export default {
       html = html.replace(/<br><\/p>/g, '</p>')
       return html
     })
-    
-    const fetchInfo = async () => {
-      if (!props.siteName || !props.country) return
-      
-      loading.value = true
-      content.value = ''
-      
-      try {
-        const response = await fetch('/llm/heritage/chat/stream', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            name: props.siteName,
-            country: props.country
-          })
-        })
-        
-        const reader = response.body.getReader()
-        const decoder = new TextDecoder()
-        
-        while (true) {
-          const { done, value } = await reader.read()
-          if (done) break
-          
-          const chunk = decoder.decode(value)
-          const lines = chunk.split('\n')
-          
-          for (const line of lines) {
-            if (line.startsWith('data: ')) {
-              const data = line.slice(6)
-              if (data === '[DONE]') {
-                loading.value = false
-                return
-              }
-              content.value += data
-            }
-          }
-        }
-      } catch (error) {
-        console.error('LLM 请求失败:', error)
-        content.value = '获取信息失败，请稍后重试。'
-      } finally {
-        loading.value = false
-      }
-    }
-    
+
     const refresh = () => {
-      fetchInfo()
+      fetchInfo(props.siteName, props.country)
     }
-    
+
     const handleClose = () => {
       // 关闭时不清空内容，下次打开时刷新
     }
-    
+
     // 打开时自动获取
     watch(() => props.modelValue, (val) => {
       if (val && !content.value) {
-        fetchInfo()
+        fetchInfo(props.siteName, props.country)
       }
     })
-    
+
     return {
       visible,
       content,

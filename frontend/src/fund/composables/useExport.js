@@ -1,7 +1,7 @@
-import axios from 'axios'
 import * as XLSX from 'xlsx'
+import { api } from '@/api'
 
-const API_BASE = (import.meta.env.VITE_API_URL || 'http://127.0.0.1:5001') + '/fund'
+const API_BASE = '/fund'
 
 export function useExport() {
   const exportFunds = async (filters, funds = null) => {
@@ -24,7 +24,7 @@ export function useExport() {
         params.append('page', '1')
         params.append('limit', '10000')
         
-        const response = await axios.get(`${API_BASE}/funds?${params}`)
+        const response = await api.get(`${API_BASE}/funds?${params}`)
         fundsData = response.data.data
       }
 

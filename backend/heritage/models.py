@@ -79,18 +79,15 @@ class WorldHeritage:
         return self._strip_html_tags(self.short_description_en)
 
     def to_dict(self) -> dict:
-        """转换为字典"""
+        """转换为字典（只包含数据库字段）"""
         return {
             'unique_number': self.unique_number,
             'name_en': self.name_en,
             'name_zh': self.name_zh,
-            'name': self.name,  # 前端展示用
             'short_description_en': self.short_description_en,
             'short_description_zh': self.short_description_zh,
-            'description': self.description,  # 前端展示用
             'country_en': self.country_en,
             'country_zh': self.country_zh,
-            'country': self.country,  # 前端展示用
             'category': self.category,
             'date_inscribed': self.date_inscribed,
             'longitude': self.longitude,
@@ -103,6 +100,14 @@ class WorldHeritage:
             'date_end': self.date_end,
             'danger_list': self.danger_list,
         }
+
+    def to_display_dict(self) -> dict:
+        """转换为字典（包含前端展示字段）"""
+        data = self.to_dict()
+        data['name'] = self.name
+        data['country'] = self.country
+        data['description'] = self.description
+        return data
 
     @staticmethod
     def _safe_int(value, default=0):

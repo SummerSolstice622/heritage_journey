@@ -8,9 +8,12 @@ from typing import Optional
 
 from fastapi import APIRouter, File, Form, HTTPException, Query, UploadFile
 from fastapi.responses import FileResponse, JSONResponse
+from openpyxl import Workbook
+from openpyxl.styles import Alignment, Border, Font, PatternFill, Side
+from openpyxl.utils import get_column_letter
 
 from ..heritage.container import container
-from ..heritage.exceptions import (HeritageException)
+from ..heritage.exceptions import HeritageException
 from ..heritage.excel_utils import (compare_heritage, export_heritage_to_xlsx,
                                     parse_heritage_excel)
 from ..heritage.models import WorldHeritage
@@ -290,10 +293,6 @@ async def get_continent_stats(
 @router.get("/country-stats/export")
 def export_country_stats():
     """导出国家统计数据到 Excel 文件"""
-    from openpyxl import Workbook
-    from openpyxl.styles import Font, PatternFill, Alignment, Border, Side
-    from openpyxl.utils import get_column_letter
-    
     stats = container.heritage_manager.get_country_stats()
     
     # 创建工作簿
@@ -360,20 +359,16 @@ def export_country_stats():
 @router.get("/continent-stats/export")
 async def export_continent_stats():
     """导出洲际统计数据到 Excel 文件"""
-    from openpyxl import Workbook
-    from openpyxl.styles import Font, PatternFill, Alignment, Border, Side
-    from openpyxl.utils import get_column_letter
-    
     stats = await container.heritage_manager.get_continent_stats(False)
-    
+
     # 创建工作簿
     wb = Workbook()
     ws = wb.active
     ws.title = "洲际统计"
-    
+
     # 表头
     headers = ['洲', '总数', '文化遗产', '自然遗产', '混合遗产', '已到访', '到访率(%)']
-    
+
     # 样式
     header_font = Font(bold=True, color='FFFFFF', size=11)
     header_fill = PatternFill(start_color='4F81BD', end_color='4F81BD', fill_type='solid')
@@ -384,7 +379,7 @@ async def export_continent_stats():
         top=Side(style='thin', color='CCCCCC'),
         bottom=Side(style='thin', color='CCCCCC')
     )
-    
+
     # 写入表头
     for col_idx, header in enumerate(headers, 1):
         cell = ws.cell(row=1, column=col_idx, value=header)
@@ -392,7 +387,7 @@ async def export_continent_stats():
         cell.fill = header_fill
         cell.alignment = header_alignment
         cell.border = thin_border
-    
+
     # 写入数据
     for row_idx, stat in enumerate(stats, 2):
         ws.cell(row=row_idx, column=1, value=stat.get('continent', '')).border = thin_border
@@ -402,22 +397,22 @@ async def export_continent_stats():
         ws.cell(row=row_idx, column=5, value=stat.get('mixed', 0)).border = thin_border
         ws.cell(row=row_idx, column=6, value=stat.get('visited', 0)).border = thin_border
         ws.cell(row=row_idx, column=7, value=stat.get('visited_percent', 0)).border = thin_border
-    
+
     # 设置列宽
     column_widths = [12, 8, 10, 10, 10, 10, 12]
     for col_idx, width in enumerate(column_widths, 1):
         ws.column_dimensions[get_column_letter(col_idx)].width = width
-    
+
     # 冻结首行
     ws.freeze_panes = 'A2'
-    
+
     # 保存到临时文件
     with tempfile.NamedTemporaryFile(delete=False, suffix=".xlsx") as tmp:
         tmp_path = tmp.name
-    
+
     wb.save(tmp_path)
     wb.close()
-    
+
     return FileResponse(
         tmp_path,
         filename="world_heritage_continent_stats.xlsx",

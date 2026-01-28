@@ -6,6 +6,10 @@ import sqlite3
 from typing import Any, Dict, List, Optional
 from datetime import datetime
 
+# 加载 .env 文件
+from dotenv import load_dotenv
+load_dotenv(os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(__file__))), '.env'))
+
 from .base import BaseHoldingDB, BaseSnapshotDB, FundHolding, HoldingSnapshot
 
 # 从环境变量获取数据库路径
@@ -17,12 +21,11 @@ def init_fund_tables(db_path: str = ''):
     path = db_path or DB_PATH
     conn = sqlite3.connect(path)
     cursor = conn.cursor()
-    
-    # 持有基金表
+
+    # 持有基金表 - fund_code 为主键
     cursor.execute('''
         CREATE TABLE IF NOT EXISTS fund_holdings (
-            id INTEGER PRIMARY KEY AUTOINCREMENT,
-            fund_code TEXT NOT NULL UNIQUE,
+            fund_code TEXT NOT NULL PRIMARY KEY,
             fund_name TEXT NOT NULL,
             shares REAL NOT NULL DEFAULT 0,
             cost_price REAL NOT NULL DEFAULT 0,
@@ -31,24 +34,18 @@ def init_fund_tables(db_path: str = ''):
             updated_at TEXT DEFAULT CURRENT_TIMESTAMP
         )
     ''')
-    
-    # 持仓快照表（用于折线图）
+
+    # 持仓快照表（用于折线图）- 以日期为主键
     cursor.execute('''
-        CREATE TABLE IF NOT EXISTS holding_snapshots (
-            id INTEGER PRIMARY KEY AUTOINCREMENT,
-            date TEXT NOT NULL UNIQUE,
+        CREATE TABLE IF NOT EXISTS fund_snapshots (
+            date DATE PRIMARY KEY,
             total_value REAL NOT NULL DEFAULT 0,
             total_cost REAL NOT NULL DEFAULT 0,
             profit REAL NOT NULL DEFAULT 0,
-            profit_rate REAL NOT NULL DEFAULT 0,
-            created_at TEXT DEFAULT CURRENT_TIMESTAMP
+            profit_rate REAL NOT NULL DEFAULT 0
         )
     ''')
-    
-    # 创建索引
-    cursor.execute('CREATE INDEX IF NOT EXISTS idx_holdings_code ON fund_holdings(fund_code)')
-    cursor.execute('CREATE INDEX IF NOT EXISTS idx_snapshots_date ON holding_snapshots(date)')
-    
+
     conn.commit()
     conn.close()
     print(f"Fund holding tables initialized in {path}")
@@ -71,7 +68,6 @@ class SQLiteHoldingDB(BaseHoldingDB):
     def _row_to_holding(self, row: sqlite3.Row) -> FundHolding:
         """将数据库行转换为 FundHolding 实例"""
         return FundHolding(
-            id=row['id'],
             fund_code=row['fund_code'],
             fund_name=row['fund_name'],
             shares=row['shares'],
@@ -120,23 +116,23 @@ class SQLiteHoldingDB(BaseHoldingDB):
                     cost_price = ?,
                     purchase_date = ?,
                     updated_at = ?
-                WHERE id = ?
+                WHERE fund_code = ?
             ''', (
                 holding.fund_name,
                 holding.shares,
                 holding.cost_price,
                 holding.purchase_date,
                 now,
-                holding.id
+                holding.fund_code
             ))
             conn.commit()
             return cursor.rowcount > 0
 
-    def delete_holding(self, holding_id: int) -> bool:
+    def delete_holding(self, fund_code: str) -> bool:
         """删除持有记录"""
         with self._get_connection() as conn:
             cursor = conn.cursor()
-            cursor.execute('DELETE FROM fund_holdings WHERE id = ?', (holding_id,))
+            cursor.execute('DELETE FROM fund_holdings WHERE fund_code = ?', (fund_code,))
             conn.commit()
             return cursor.rowcount > 0
 
@@ -176,7 +172,7 @@ class SQLiteSnapshotDB(BaseSnapshotDB):
         with self._get_connection() as conn:
             cursor = conn.cursor()
             cursor.execute('''
-                INSERT OR REPLACE INTO holding_snapshots (date, total_value, total_cost, profit, profit_rate)
+                INSERT OR REPLACE INTO fund_snapshots (date, total_value, total_cost, profit, profit_rate)
                 VALUES (?, ?, ?, ?, ?)
             ''', (
                 snapshot.date,
@@ -192,9 +188,9 @@ class SQLiteSnapshotDB(BaseSnapshotDB):
         """获取快照列表"""
         with self._get_connection() as conn:
             cursor = conn.cursor()
-            query = 'SELECT * FROM holding_snapshots'
+            query = 'SELECT * FROM fund_snapshots'
             params = []
-            
+
             conditions = []
             if start_date:
                 conditions.append('date >= ?')
@@ -202,11 +198,51 @@ class SQLiteSnapshotDB(BaseSnapshotDB):
             if end_date:
                 conditions.append('date <= ?')
                 params.append(end_date)
-            
+
             if conditions:
                 query += ' WHERE ' + ' AND '.join(conditions)
-            
+
             query += ' ORDER BY date ASC'
-            
+
             cursor.execute(query, params)
             return [self._row_to_snapshot(row) for row in cursor.fetchall()]
+
+
+# ========== 数据库工厂函数 ==========
+
+def get_holding_db(db_type: str = '') -> BaseHoldingDB:
+    """
+    获取持有基金数据库实例
+
+    Args:
+        db_type: 数据库类型，'sqlite' 或 'supabase'，默认为环境变量 DB_TYPE
+
+    Returns:
+        BaseHoldingDB 实例
+    """
+    db_type = db_type or os.getenv('DB_TYPE', 'sqlite')
+
+    if db_type == 'supabase':
+        from .supabase_db import SupabaseHoldingDB
+        return SupabaseHoldingDB()
+    else:
+        return SQLiteHoldingDB()
+
+
+def get_snapshot_db(db_type: str = '') -> BaseSnapshotDB:
+    """
+    获取持仓快照数据库实例
+
+    Args:
+        db_type: 数据库类型，'sqlite' 或 'supabase'，默认为环境变量 DB_TYPE
+
+    Returns:
+        BaseSnapshotDB 实例
+    """
+    db_type = db_type or os.getenv('DB_TYPE', 'sqlite')
+
+    if db_type == 'supabase':
+        from .supabase_db import SupabaseSnapshotDB
+        return SupabaseSnapshotDB()
+    else:
+        return SQLiteSnapshotDB()

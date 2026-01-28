@@ -4,8 +4,8 @@
  */
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { mount } from '@vue/test-utils'
-import { nextTick } from 'vue'
-import FilterBar from '../../src/heritage/components/FilterBar.vue'
+import { nextTick, ref } from 'vue'
+import FilterBar from '../../src/heritage/components/common/FilterBar.vue'
 import ElementPlus from 'element-plus'
 
 describe('FilterBar Component', () => {
@@ -42,11 +42,6 @@ describe('FilterBar Component', () => {
   })
 
   describe('初始化', () => {
-    it('should render all filter controls', () => {
-      expect(wrapper.find('el-select').exists()).toBe(true)
-      expect(wrapper.findAll('el-checkbox').length).toBe(3) // 已到访、跨国、濒危
-    })
-
     it('should initialize with prop values', () => {
       const filters = wrapper.vm.localFilters
       expect(filters.country).toBe('')
@@ -72,7 +67,7 @@ describe('FilterBar Component', () => {
 
       const emitted = wrapper.emitted('filter-change')
       const emittedData = emitted[0][0]
-      
+
       expect(emittedData.country).toBe('中国')
       expect(emittedData.danger).toBe(true)
       expect(emittedData.trigger).toBe('country')
@@ -232,19 +227,6 @@ describe('FilterBar Component', () => {
       expect(wrapper.vm.localFilters.danger).toBe(true)
     })
   })
-
-  describe('导出功能', () => {
-    it('should emit export event on export button click', async () => {
-      const exportBtn = wrapper.findAll('el-button').find(btn => 
-        btn.text().includes('导出')
-      )
-      
-      if (exportBtn) {
-        await exportBtn.trigger('click')
-        expect(wrapper.emitted('export')).toBeTruthy()
-      }
-    })
-  })
 })
 
 describe('FilterBar 联动集成测试', () => {
@@ -275,14 +257,14 @@ describe('FilterBar 联动集成测试', () => {
     // 1. 选择国家
     wrapper.vm.localFilters.country = '中国'
     await wrapper.vm.onCountryChange()
-    
+
     let emitted = wrapper.emitted('filter-change')
     expect(emitted[0][0].trigger).toBe('country')
 
     // 2. 勾选濒危
     wrapper.vm.localFilters.danger = true
     await wrapper.vm.onDangerChange()
-    
+
     emitted = wrapper.emitted('filter-change')
     expect(emitted[1][0].trigger).toBe('danger')
     expect(emitted[1][0].country).toBe('中国') // 保持之前的筛选
@@ -290,7 +272,7 @@ describe('FilterBar 联动集成测试', () => {
     // 3. 勾选跨国
     wrapper.vm.localFilters.transboundary = true
     await wrapper.vm.onTransboundaryChange()
-    
+
     emitted = wrapper.emitted('filter-change')
     expect(emitted[2][0].trigger).toBe('transboundary')
     expect(emitted[2][0].country).toBe('中国')

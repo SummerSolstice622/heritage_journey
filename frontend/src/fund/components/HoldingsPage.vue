@@ -43,11 +43,11 @@
           <h3>资产走势</h3>
           <div class="time-range-selector">
             <el-radio-group v-model="timeRange" size="small" @change="onTimeRangeChange">
-              <el-radio-button label="1M">近1月</el-radio-button>
-              <el-radio-button label="3M">近3月</el-radio-button>
-              <el-radio-button label="6M">近6月</el-radio-button>
-              <el-radio-button label="1Y">近1年</el-radio-button>
-              <el-radio-button label="custom">自定义</el-radio-button>
+              <el-radio-button value="1M">近1月</el-radio-button>
+              <el-radio-button value="3M">近3月</el-radio-button>
+              <el-radio-button value="6M">近6月</el-radio-button>
+              <el-radio-button value="1Y">近1年</el-radio-button>
+              <el-radio-button value="custom">自定义</el-radio-button>
             </el-radio-group>
             <el-date-picker
               v-if="timeRange === 'custom'"
@@ -61,12 +61,21 @@
               style="margin-left: 12px; width: 240px;"
               @change="onCustomDateChange"
             />
+            <el-button
+              type="primary"
+              size="small"
+              style="margin-left: 12px"
+              @click="saveSnapshot"
+              :loading="savingSnapshot"
+            >
+              保存今日快照
+            </el-button>
           </div>
         </div>
         <div class="chart-container" v-loading="chartLoading">
           <div ref="chartRef" class="chart"></div>
           <div v-if="!chartLoading && chartData.length === 0" class="no-data">
-            暂无历史数据
+            暂无历史数据，请点击"保存今日快照"生成数据
           </div>
         </div>
       </div>
@@ -106,7 +115,7 @@
           <el-table-column label="操作" width="120" fixed="right">
             <template #default="{ row }">
               <el-button type="primary" link size="small" @click="showEditDialog(row)">编辑</el-button>
-              <el-button type="danger" link size="small" @click="deleteHolding(row)">删除</el-button>
+              <el-button type="danger" link size="small" @click="onDeleteHolding(row)">删除</el-button>
             </template>
           </el-table-column>
         </el-table>
@@ -117,7 +126,7 @@
     <el-dialog v-model="dialogVisible" :title="editingHolding ? '编辑持有基金' : '添加持有基金'" width="500px">
       <el-form :model="form" label-width="100px">
         <el-form-item label="基金代码" required>
-          <el-input v-model="form.fund_code" :disabled="!!editingHolding" placeholder="请输入6位基金代码" @blur="fetchFundInfo" />
+          <el-input v-model="form.fund_code" :disabled="!!editingHolding" placeholder="请输入6位基金代码" @blur="onFetchFundInfo" />
         </el-form-item>
         <el-form-item label="基金名称">
           <el-input v-model="form.fund_name" placeholder="自动获取" disabled />
@@ -141,44 +150,51 @@
 </template>
 
 <script>
-import { ref, computed, onMounted, onUnmounted, nextTick, watch } from 'vue'
+import { ref, onMounted, onUnmounted, nextTick, watch } from 'vue'
 import { Plus } from '@element-plus/icons-vue'
 import { ElMessageBox, ElMessage } from 'element-plus'
 import * as echarts from 'echarts'
-import axios from 'axios'
+import { useFundHoldings } from '@/fund/composables/useFundHoldings'
+import { api } from '@/api'
 
 export default {
   name: 'HoldingsPage',
   components: { Plus },
   setup() {
-    const holdings = ref([])
-    const summary = ref(null)
-    const loading = ref(false)
-    const chartLoading = ref(false)
+    // 使用 composable
+    const {
+      holdings,
+      summary,
+      loading,
+      chartLoading,
+      chartData,
+      fetchHoldings,
+      fetchChartData,
+      fetchFundInfo,
+      addHolding,
+      updateHolding,
+      deleteHolding,
+      getDefaultForm
+    } = useFundHoldings()
+
     const dialogVisible = ref(false)
     const editingHolding = ref(null)
     const saving = ref(false)
+    const savingSnapshot = ref(false)
     const chartRef = ref(null)
-    const chartData = ref([])
     let chart = null
 
     // 时间范围
     const timeRange = ref('1Y')
     const customDateRange = ref([])
 
-    const form = ref({
-      fund_code: '',
-      fund_name: '',
-      shares: 0,
-      cost_price: 0,
-      purchase_date: ''
-    })
+    const form = ref(getDefaultForm())
 
     // 计算日期范围
     const getDateRange = () => {
       const now = new Date()
       let startDate = new Date()
-      
+
       switch (timeRange.value) {
         case '1M':
           startDate.setMonth(now.getMonth() - 1)
@@ -202,69 +218,25 @@ export default {
           startDate.setFullYear(now.getFullYear() - 1)
           break
       }
-      
+
       return {
         startDate: startDate.toISOString().split('T')[0],
         endDate: now.toISOString().split('T')[0]
       }
     }
 
-    const fetchHoldings = async () => {
-      loading.value = true
-      try {
-        const response = await axios.get('/fund/holdings')
-        if (response.data.success) {
-          holdings.value = response.data.data
-          summary.value = response.data.summary
-        }
-      } catch (error) {
-        console.error('获取持有基金失败:', error)
-        ElMessage.error('获取持有基金失败')
-      } finally {
-        loading.value = false
-      }
-    }
-
-    const fetchChartData = async () => {
-      chartLoading.value = true
-      try {
-        const { startDate, endDate } = getDateRange()
-        const response = await axios.get('/fund/holdings/snapshots', {
-          params: { start_date: startDate, end_date: endDate }
-        })
-        if (response.data.success) {
-          chartData.value = response.data.data
-          nextTick(() => renderChart())
-        }
-      } catch (error) {
-        console.error('获取图表数据失败:', error)
-      } finally {
-        chartLoading.value = false
-      }
-    }
-
-    const fetchFundInfo = async () => {
+    // 获取基金信息（带处理结果）
+    const onFetchFundInfo = async () => {
       if (!form.value.fund_code || form.value.fund_code.length !== 6) return
-      
-      try {
-        const response = await axios.get(`/fund/nav/${form.value.fund_code}`)
-        if (response.data.success) {
-          form.value.fund_name = response.data.name
-        }
-      } catch (error) {
-        console.error('获取基金信息失败:', error)
+      const result = await fetchFundInfo(form.value.fund_code)
+      if (result) {
+        form.value.fund_name = result.name || ''
       }
     }
 
     const showAddDialog = () => {
       editingHolding.value = null
-      form.value = {
-        fund_code: '',
-        fund_name: '',
-        shares: 0,
-        cost_price: 0,
-        purchase_date: ''
-      }
+      form.value = getDefaultForm()
       dialogVisible.value = true
     }
 
@@ -289,7 +261,7 @@ export default {
       saving.value = true
       try {
         if (editingHolding.value) {
-          await axios.put(`/fund/holdings/${editingHolding.value.id}`, {
+          await updateHolding(editingHolding.value.fund_code, {
             fund_name: form.value.fund_name,
             shares: form.value.shares,
             cost_price: form.value.cost_price,
@@ -297,7 +269,7 @@ export default {
           })
           ElMessage.success('更新成功')
         } else {
-          await axios.post('/fund/holdings', form.value)
+          await addHolding(form.value)
           ElMessage.success('添加成功')
         }
         dialogVisible.value = false
@@ -310,13 +282,12 @@ export default {
       }
     }
 
-    const deleteHolding = async (holding) => {
+    const onDeleteHolding = async (holding) => {
       try {
         await ElMessageBox.confirm(`确定要删除 ${holding.fund_name} 吗？`, '确认删除', {
           type: 'warning'
         })
-        
-        await axios.delete(`/fund/holdings/${holding.id}`)
+        await deleteHolding(holding.fund_code)
         ElMessage.success('删除成功')
         fetchHoldings()
       } catch (error) {
@@ -324,6 +295,26 @@ export default {
           console.error('删除失败:', error)
           ElMessage.error('删除失败')
         }
+      }
+    }
+
+    // 保存今日快照
+    const saveSnapshot = async () => {
+      savingSnapshot.value = true
+      try {
+        const response = await api.post('/fund/holdings/snapshots')
+        if (response.data.success) {
+          ElMessage.success(response.data.message || '快照保存成功')
+          await fetchChartData()
+          nextTick(() => renderChart())
+        } else {
+          ElMessage.error('保存失败')
+        }
+      } catch (error) {
+        console.error('保存快照失败:', error)
+        ElMessage.error('保存快照失败')
+      } finally {
+        savingSnapshot.value = false
       }
     }
 
@@ -337,13 +328,13 @@ export default {
       if (chartData.value.length === 0) return
 
       chart = echarts.init(chartRef.value)
-      
+
       const dates = chartData.value.map(s => s.date)
       const values = chartData.value.map(s => s.total_value)
 
       // 根据时间范围决定 X 轴格式
       const isMonthView = timeRange.value === '1M'
-      
+
       const option = {
         tooltip: {
           trigger: 'axis',
@@ -382,10 +373,16 @@ export default {
           type: 'line',
           data: values,
           smooth: true,
-          symbol: 'none',
+          symbol: 'circle',
+          symbolSize: 8,
           lineStyle: {
             color: '#6366f1',
             width: 2
+          },
+          itemStyle: {
+            color: '#6366f1',
+            borderColor: '#fff',
+            borderWidth: 2
           },
           areaStyle: {
             color: new echarts.graphic.LinearGradient(0, 0, 0, 1, [
@@ -402,12 +399,14 @@ export default {
     const onTimeRangeChange = () => {
       if (timeRange.value !== 'custom') {
         fetchChartData()
+        nextTick(() => renderChart())
       }
     }
 
     const onCustomDateChange = () => {
       if (customDateRange.value && customDateRange.value.length === 2) {
         fetchChartData()
+        nextTick(() => renderChart())
       }
     }
 
@@ -431,6 +430,13 @@ export default {
       window.addEventListener('resize', handleResize)
     })
 
+    // 监听图表数据变化，自动渲染
+    watch(chartData, (newData) => {
+      if (newData && newData.length > 0) {
+        nextTick(() => renderChart())
+      }
+    }, { immediate: true })
+
     onUnmounted(() => {
       window.removeEventListener('resize', handleResize)
       if (chart) chart.dispose()
@@ -449,11 +455,13 @@ export default {
       chartData,
       timeRange,
       customDateRange,
-      fetchFundInfo,
+      onFetchFundInfo,
       showAddDialog,
       showEditDialog,
       saveHolding,
-      deleteHolding,
+      onDeleteHolding,
+      saveSnapshot,
+      savingSnapshot,
       formatMoney,
       formatNumber,
       onTimeRangeChange,

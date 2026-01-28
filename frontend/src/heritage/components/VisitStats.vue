@@ -33,11 +33,6 @@
             @sort-change="handleSortChange"
           >
             <el-table-column prop="year" label="年份" width="100" sortable="custom" />
-            <el-table-column prop="total" label="当年到访" width="120" sortable="custom" align="center">
-              <template #default="{ row }">
-                <span :class="getCellClass(row.total)">{{ row.total }}</span>
-              </template>
-            </el-table-column>
             <el-table-column prop="cultural" label="文化遗产" width="120" sortable="custom" align="center">
               <template #default="{ row }">
                 <span :class="getCellClass(row.cultural)">{{ row.cultural || '-' }}</span>
@@ -51,6 +46,11 @@
             <el-table-column prop="mixed" label="混合遗产" width="120" sortable="custom" align="center">
               <template #default="{ row }">
                 <span :class="getCellClass(row.mixed)">{{ row.mixed || '-' }}</span>
+              </template>
+            </el-table-column>
+            <el-table-column prop="total" label="当年到访" width="120" sortable="custom" align="center">
+              <template #default="{ row }">
+                <span :class="getCellClass(row.total)">{{ row.total }}</span>
               </template>
             </el-table-column>
           </el-table>
@@ -165,14 +165,20 @@ export default {
         tooltip: {
           trigger: 'axis',
           axisPointer: {
-            type: 'cross',
-            crossStyle: {
-              color: '#999'
-            }
+            type: 'shadow'
+          },
+          formatter: function(params) {
+            let result = params[0].name + '<br/>'
+            params.forEach(param => {
+              if (param.value > 0) {
+                result += param.marker + param.seriesName + ': ' + param.value + '<br/>'
+              }
+            })
+            return result
           }
         },
         legend: {
-          data: ['累计到访', '文化遗产', '自然遗产', '混合遗产'],
+          data: ['文化遗产', '自然遗产', '混合遗产'],
           top: 30
         },
         grid: {
@@ -188,43 +194,15 @@ export default {
             type: 'shadow'
           }
         },
-        yAxis: [
-          {
-            type: 'value',
-            name: '累计数量',
-            position: 'left'
-          },
-          {
-            type: 'value',
-            name: '当年数量',
-            position: 'right'
-          }
-        ],
+        yAxis: {
+          type: 'value',
+          name: '累计到访'
+        },
         series: [
-          {
-            name: '累计到访',
-            type: 'line',
-            yAxisIndex: 0,
-            data: cumulativeTotal,
-            smooth: true,
-            lineStyle: {
-              width: 3,
-              color: '#409eff'
-            },
-            itemStyle: {
-              color: '#409eff'
-            },
-            areaStyle: {
-              color: new echarts.graphic.LinearGradient(0, 0, 0, 1, [
-                { offset: 0, color: 'rgba(64, 158, 255, 0.3)' },
-                { offset: 1, color: 'rgba(64, 158, 255, 0.05)' }
-              ])
-            }
-          },
           {
             name: '文化遗产',
             type: 'bar',
-            yAxisIndex: 1,
+            stack: 'total',
             data: cultural,
             itemStyle: {
               color: '#e6a23c'
@@ -233,7 +211,7 @@ export default {
           {
             name: '自然遗产',
             type: 'bar',
-            yAxisIndex: 1,
+            stack: 'total',
             data: natural,
             itemStyle: {
               color: '#67c23a'
@@ -242,7 +220,7 @@ export default {
           {
             name: '混合遗产',
             type: 'bar',
-            yAxisIndex: 1,
+            stack: 'total',
             data: mixed,
             itemStyle: {
               color: '#909399'

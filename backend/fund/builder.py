@@ -8,7 +8,7 @@ from datetime import datetime
 from typing import List
 
 from .models import Fund, NetWorth
-from .index_config import detect_index_name
+from .utils.index_config import detect_index_name
 
 
 class FundBasicBuilder:

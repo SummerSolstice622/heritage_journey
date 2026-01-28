@@ -1,0 +1,17 @@
+name: 每日保存基金快照
+
+on:
+  # 每半小时执行一次
+  schedule:
+    - cron: '*/30 * * * *'
+  # 也可以手动触发
+  workflow_dispatch:
+
+jobs:
+  save_snapshot:
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    steps:
+      - name: 调用保存快照接口
+        run: |
+          curl -X POST "https://life-tracker-200o.onrender.com/fund/holdings/snapshots" || echo "请求失败"

@@ -19,14 +19,14 @@ from backend.fund.utils.return_calculator import (
     get_year_date_range,
     get_month_date_range
 )
-from backend.fund.db.sqlite_db import SQLiteHoldingDB, SQLiteSnapshotDB
+from backend.fund.db.sqlite_db import get_holding_db, get_snapshot_db
 from backend.fund.db.base import FundHolding, HoldingSnapshot
 
 router = APIRouter(prefix="/fund", tags=["基金管理"])
 
-# 初始化数据库
-holding_db = SQLiteHoldingDB()
-snapshot_db = SQLiteSnapshotDB()
+# 初始化数据库（根据 DB_TYPE 环境变量选择）
+holding_db = get_holding_db()
+snapshot_db = get_snapshot_db()
 
 
 class HoldingCreate(BaseModel):
@@ -477,15 +477,15 @@ async def add_holding(request: HoldingCreate):
         raise HTTPException(status_code=500, detail=f"添加持有基金失败: {str(e)}")
 
 
-@router.put("/holdings/{holding_id}")
-async def update_holding(holding_id: int, request: HoldingUpdate):
+@router.put("/holdings/{fund_code}")
+async def update_holding(fund_code: str, request: HoldingUpdate):
     """更新持有基金"""
     try:
         holdings = holding_db.get_all_holdings()
-        existing = next((h for h in holdings if h.id == holding_id), None)
+        existing = next((h for h in holdings if h.fund_code == fund_code), None)
         if not existing:
             raise HTTPException(status_code=404, detail="持有记录不存在")
-        
+
         # 更新字段
         if request.fund_name is not None:
             existing.fund_name = request.fund_name
@@ -495,7 +495,7 @@ async def update_holding(holding_id: int, request: HoldingUpdate):
             existing.cost_price = request.cost_price
         if request.purchase_date is not None:
             existing.purchase_date = request.purchase_date
-        
+
         success = holding_db.update_holding(existing)
         if success:
             return {"success": True, "message": "更新成功"}
@@ -507,11 +507,11 @@ async def update_holding(holding_id: int, request: HoldingUpdate):
         raise HTTPException(status_code=500, detail=f"更新持有基金失败: {str(e)}")
 
 
-@router.delete("/holdings/{holding_id}")
-def delete_holding(holding_id: int):
+@router.delete("/holdings/{fund_code}")
+def delete_holding(fund_code: str):
     """删除持有基金"""
     try:
-        success = holding_db.delete_holding(holding_id)
+        success = holding_db.delete_holding(fund_code)
         if success:
             return {"success": True, "message": "删除成功"}
         else:
@@ -536,3 +536,51 @@ def get_holding_snapshots(
         }
     except Exception as e:
         raise HTTPException(status_code=500, detail=f"获取快照失败: {str(e)}")
+
+
+@router.post("/holdings/snapshots")
+async def save_holding_snapshot():
+    """保存当前持仓快照（手动触发，用于生成走势图）"""
+    try:
+        # 获取当前持仓
+        holdings = holding_db.get_all_holdings()
+        if not holdings:
+            return {"success": True, "message": "没有持仓数据"}
+
+        # 获取最新净值信息
+        manager = await get_manager()
+        total_value = 0
+        total_cost = 0
+
+        for h in holdings:
+            total_cost += h.cost_price * h.shares
+            try:
+                nav_result = await manager.get_fund_nav(h.fund_code)
+                last_nav = nav_result.get('last_nav')
+                if last_nav:
+                    total_value += last_nav * h.shares
+            except:
+                pass
+
+        profit = total_value - total_cost
+        profit_rate = (profit / total_cost * 100) if total_cost > 0 else 0
+
+        # 保存快照
+        from datetime import date
+        today = date.today().isoformat()
+        snapshot = HoldingSnapshot(
+            date=today,
+            total_value=round(total_value, 2),
+            total_cost=round(total_cost, 2),
+            profit=round(profit, 2),
+            profit_rate=round(profit_rate, 2)
+        )
+        snapshot_db.save_snapshot(snapshot)
+
+        return {
+            "success": True,
+            "message": f"快照保存成功: {today}",
+            "data": snapshot.to_dict()
+        }
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=f"保存快照失败: {str(e)}")
