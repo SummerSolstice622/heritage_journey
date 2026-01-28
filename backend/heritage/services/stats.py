@@ -226,8 +226,8 @@ class HeritageStatsService:
                         break
             
             if not continent:
-                continent = '未知'
-            
+                continue  # 跳过没有洲信息的遗产
+
             if continent not in continent_stats:
                 continent_stats[continent] = {
                     'continent': continent,
@@ -256,6 +256,9 @@ class HeritageStatsService:
         # 计算访问百分比
         result = []
         for stats in continent_stats.values():
+            # 过滤掉空洲名
+            if not stats.get('continent') or not stats['continent'].strip():
+                continue
             stats['visited_percent'] = round(
                 stats['visited'] / stats['total'] * 100, 2
             ) if stats['total'] > 0 else 0

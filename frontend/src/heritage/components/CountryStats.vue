@@ -167,6 +167,7 @@ export default {
   setup() {
     const countryStats = ref([])
     const continentStats = ref([])
+    const statsData = ref(null)  // 基础统计数据（使用 getStats API）
     const loading = ref(false)
     const sortProp = ref('total')
     const sortOrder = ref('descending')
@@ -177,28 +178,16 @@ export default {
       return viewMode.value === 'country' ? countryStats.value : continentStats.value
     })
 
-    // 为 AppHeader 提供统计数据
+    // 为 AppHeader 提供统计数据（使用 getStats API 正确计算，避免跨国遗产重复计算）
     const pageStats = computed(() => {
-      const stats = currentStats.value
-      if (!stats || stats.length === 0) {
-        return {
-          total_heritage_sites: 0,
-          visited_heritage_sites: 0,
-          total_countries: 0,
-          by_category: { C: 0, N: 0, M: 0 }
-        }
+      if (statsData.value) {
+        return statsData.value
       }
-      const totalHeritage = stats.reduce((sum, c) => sum + (c.total || 0), 0)
-      const visitedHeritage = stats.reduce((sum, c) => sum + (c.visited || 0), 0)
       return {
-        total_heritage_sites: totalHeritage,
-        visited_heritage_sites: visitedHeritage,
-        total_countries: countryStats.value.length,
-        by_category: {
-          C: stats.reduce((sum, c) => sum + (c.cultural || 0), 0),
-          N: stats.reduce((sum, c) => sum + (c.natural || 0), 0),
-          M: stats.reduce((sum, c) => sum + (c.mixed || 0), 0)
-        }
+        total_heritage_sites: 0,
+        visited_heritage_sites: 0,
+        total_countries: 0,
+        by_category: { C: 0, N: 0, M: 0 }
       }
     })
 
@@ -225,6 +214,17 @@ export default {
         continentStats.value = []
       } finally {
         loading.value = false
+      }
+    }
+
+    // 获取基础统计数据
+    const fetchStats = async () => {
+      try {
+        const response = await heritageAPI.getStats()
+        statsData.value = response.data?.data || null
+      } catch (error) {
+        console.error('获取统计数据失败:', error)
+        statsData.value = null
       }
     }
 
@@ -303,11 +303,13 @@ export default {
 
     onMounted(() => {
       fetchCountryStats()
+      fetchStats()
     })
 
     return {
       countryStats,
       continentStats,
+      statsData,
       currentStats,
       loading,
       pageStats,

@@ -126,7 +126,7 @@ class SupabaseVisitDB(BaseVisitDB):
         self.client.table('heritage_visits').upsert({
             'unique_number': unique_number,
             'visit_date': visit_date
-        }).execute()
+        }, on_conflict='unique_number').execute()
         return True
 
     def get_all_visits(self) -> List[Dict[str, Any]]:
