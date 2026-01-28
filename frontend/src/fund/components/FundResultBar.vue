@@ -9,12 +9,12 @@
       </span>
     </div>
     <div class="result-actions">
-      <el-radio-group v-model="localViewMode" @change="onViewChange" size="small">
-        <el-radio-button label="default">
+      <el-radio-group v-model="localViewMode" size="small">
+        <el-radio-button value="default">
           <el-icon><List /></el-icon>
           默认视图
         </el-radio-button>
-        <el-radio-button label="custom">
+        <el-radio-button value="custom">
           <el-icon><TrendCharts /></el-icon>
           自定义收益
         </el-radio-button>

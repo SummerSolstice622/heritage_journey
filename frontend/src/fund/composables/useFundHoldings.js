@@ -9,6 +9,7 @@ export function useFundHoldings() {
   const holdings = ref([])
   const summary = ref(null)
   const loading = ref(false)
+  const chartData = ref([])
   const chartLoading = ref(false)
 
   /**
@@ -31,21 +32,22 @@ export function useFundHoldings() {
   }
 
   /**
-   * 获取持仓历史快照
+   * 获取图表数据（快照历史）
    */
-  const fetchChartData = async (startDate, endDate) => {
+  const fetchChartData = async (startDate = '', endDate = '') => {
     chartLoading.value = true
     try {
-      const response = await api.get('/fund/holdings/snapshots', {
-        params: { start_date: startDate, end_date: endDate }
-      })
+      const params = {}
+      if (startDate) params.start_date = startDate
+      if (endDate) params.end_date = endDate
+
+      const response = await api.get('/fund/holdings/snapshots', { params })
       if (response.data.success) {
-        return response.data.data
+        chartData.value = response.data.data || []
       }
-      return []
     } catch (error) {
       console.error('获取图表数据失败:', error)
-      return []
+      chartData.value = []
     } finally {
       chartLoading.value = false
     }
@@ -79,16 +81,16 @@ export function useFundHoldings() {
   /**
    * 更新持仓
    */
-  const updateHolding = async (id, formData) => {
-    const response = await api.put(`/fund/holdings/${id}`, formData)
+  const updateHolding = async (fundCode, formData) => {
+    const response = await api.put(`/fund/holdings/${fundCode}`, formData)
     return response.data
   }
 
   /**
    * 删除持仓
    */
-  const deleteHolding = async (id) => {
-    const response = await api.delete(`/fund/holdings/${id}`)
+  const deleteHolding = async (fundCode) => {
+    const response = await api.delete(`/fund/holdings/${fundCode}`)
     return response.data
   }
 
@@ -108,6 +110,7 @@ export function useFundHoldings() {
     holdings,
     summary,
     loading,
+    chartData,
     chartLoading,
 
     // methods

@@ -5,9 +5,9 @@
       <div class="granularity-selector">
         <span class="label">收益粒度：</span>
         <el-radio-group v-model="granularity" @change="onGranularityChange">
-          <el-radio-button label="year">按年</el-radio-button>
-          <el-radio-button label="month">按月</el-radio-button>
-          <el-radio-button label="day">按日</el-radio-button>
+          <el-radio-button value="year">按年</el-radio-button>
+          <el-radio-button value="month">按月</el-radio-button>
+          <el-radio-button value="day">按日</el-radio-button>
         </el-radio-group>
       </div>
 
