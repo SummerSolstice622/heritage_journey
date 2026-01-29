@@ -114,6 +114,36 @@
               </div>
             </div>
           </div>
+          <!-- 电影 -->
+          <div
+            class="nav-category"
+            :class="{ active: activeCategory === 'movie' }"
+            @mouseenter="activeCategory = 'movie'"
+            @mouseleave="activeCategory = ''"
+          >
+            <span class="nav-category-label">
+              <el-icon><Film /></el-icon>
+              电影
+              <el-icon class="arrow"><ArrowDown /></el-icon>
+            </span>
+            <!-- 下拉菜单 -->
+            <div v-if="activeCategory === 'movie'" class="dropdown-menu dropdown-menu-right">
+              <div class="menu-section">
+                <h3>观影记录</h3>
+                <div class="menu-items">
+                  <div class="menu-item" @click="switchPage('movie-list')">
+                    <div class="menu-item-content">
+                      <el-icon><VideoCamera /></el-icon>
+                      <div>
+                        <span class="item-title">观影列表</span>
+                        <span class="item-desc">查看我看过的电影</span>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
         </div>
       </div>
     </nav>
@@ -127,7 +157,7 @@
 
 <script>
 import { ref, computed, markRaw } from 'vue'
-import { Star, Money, ArrowDown, List, Location, TrendCharts, Histogram, PieChart, Wallet } from '@element-plus/icons-vue'
+import { Star, Money, ArrowDown, List, Location, TrendCharts, Histogram, PieChart, Wallet, Film, VideoCamera } from '@element-plus/icons-vue'
 
 // 导入子页面组件
 import HeritageApp from './heritage/App.vue'
@@ -135,6 +165,7 @@ import HeritageCountries from './heritage/components/CountryStats.vue'
 import HeritageVisitStats from './heritage/components/VisitStats.vue'
 import FundApp from './fund/App.vue'
 import FundHoldings from './fund/components/HoldingsPage.vue'
+import MovieList from './movie/MovieList.vue'
 
 export default {
   name: 'App',
@@ -144,6 +175,7 @@ export default {
     HeritageVisitStats,
     FundApp,
     FundHoldings,
+    MovieList,
     Star,
     Money,
     ArrowDown,
@@ -152,7 +184,9 @@ export default {
     TrendCharts,
     Histogram,
     PieChart,
-    Wallet
+    Wallet,
+    Film,
+    VideoCamera
   },
   setup() {
     const currentPage = ref('heritage')
@@ -166,6 +200,7 @@ export default {
       'fund-exchange': markRaw(FundApp),
       'fund-otc': markRaw(FundApp),
       'fund-holdings': markRaw(FundHoldings),
+      'movie-list': markRaw(MovieList),
     }
 
     const pageTitles = {
@@ -175,6 +210,7 @@ export default {
       'fund-exchange': '场内基金 - Life Tracker',
       'fund-otc': '场外基金 - Life Tracker',
       'fund-holdings': '我的持有 - Life Tracker',
+      'movie-list': '观影列表 - Life Tracker',
     }
 
     const pagePaths = {
@@ -184,6 +220,7 @@ export default {
       'fund-exchange': '/fund/exchange',
       'fund-otc': '/fund/otc',
       'fund-holdings': '/fund/holdings',
+      'movie-list': '/movie/list',
     }
 
     const currentPageComponent = computed(() => {
