@@ -42,11 +42,12 @@ app.add_middleware(
 )
 
 # 引入路由
-from .router import fund_router, heritage_router
+from .router import fund_router, heritage_router, movie_router
 from .router.llm_router import router as llm_router
 
 app.include_router(heritage_router)
 app.include_router(fund_router)
+app.include_router(movie_router)
 app.include_router(llm_router)
 
 

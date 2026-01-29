@@ -161,3 +161,26 @@ export const fundAPI = {
     })
   }
 }
+
+// 观影记录 API
+export const movieAPI = {
+  // 获取观影记录列表
+  getRecords(params = {}) {
+    return api.get('/movie/records', { params })
+  },
+
+  // 获取所有观影年份
+  getYears() {
+    return api.get('/movie/years')
+  },
+
+  // 获取观影统计
+  getStats() {
+    return api.get('/movie/stats')
+  },
+
+  // 获取电影详情
+  getMovieDetail(tmdbId) {
+    return api.get(`/movie/records/${tmdbId}`)
+  }
+}
