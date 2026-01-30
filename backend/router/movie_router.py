@@ -9,7 +9,7 @@ from typing import Optional
 from fastapi import APIRouter, HTTPException, Query
 
 # 数据库路径
-DB_PATH = os.getenv("DB_PATH", "life_track.db")
+DB_PATH = os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(__file__))), "life_track.db")
 
 router = APIRouter(prefix="/movie", tags=["电影管理"])
 
@@ -30,6 +30,13 @@ def dict_from_row(row):
 def get_movie_records(
     year: str = Query("", description="观看年份"),
     month: str = Query("", description="观看月份"),
+    rating_min: float = Query(None, ge=0, le=10, description="最低评分"),
+    rating_max: float = Query(None, ge=0, le=10, description="最高评分"),
+    decade: str = Query("", description="出品年代 (如 1990s, 2010s)"),
+    vote_count_min: int = Query(None, ge=0, description="最少评分人数"),
+    search: str = Query("", description="搜索电影名称"),
+    sort_by: str = Query("watched_date", description="排序字段", regex="^(watched_date|vote_average|vote_count|release_date)$"),
+    sort_order: str = Query("desc", description="排序方向", regex="^(asc|desc)$"),
     page: int = Query(1, ge=1, description="页码"),
     limit: int = Query(20, ge=1, le=100, description="每页数量"),
 ):
@@ -41,6 +48,11 @@ def get_movie_records(
     where_clauses = []
     params = []
 
+    if search:
+        where_clauses.append("(m.title LIKE ? OR m.original_title LIKE ?)")
+        params.append(f"%{search}%")
+        params.append(f"%{search}%")
+
     if year:
         where_clauses.append("strftime('%Y', replace(r.watched_date, '/', '-')) = ?")
         params.append(year)
@@ -50,12 +62,35 @@ def get_movie_records(
         where_clauses.append("strftime('%m', replace(r.watched_date, '/', '-')) = ?")
         params.append(month)
 
+    if rating_min is not None:
+        where_clauses.append("(m.vote_average IS NULL OR m.vote_average >= ?)")
+        params.append(rating_min)
+
+    if rating_max is not None:
+        where_clauses.append("(m.vote_average IS NULL OR m.vote_average <= ?)")
+        params.append(rating_max)
+
+    if decade:
+        # 解析 decade 如 "1990s" -> 1990 到 1999
+        decade_start = decade.replace('s', '')
+        if decade_start.isdigit():
+            year_start = int(decade_start)
+            year_end = year_start + 9
+            where_clauses.append("CAST(strftime('%Y', m.release_date) AS INTEGER) BETWEEN ? AND ?")
+            params.extend([year_start, year_end])
+
+    if vote_count_min is not None:
+        where_clauses.append("(m.vote_count IS NULL OR m.vote_count >= ?)")
+        params.append(vote_count_min)
+
     where_sql = " AND ".join(where_clauses) if where_clauses else "1=1"
 
-    # 查询总数
+    # 需要 JOIN movies_info 的场景：评分过滤、年代过滤、评分人数过滤或搜索
+    need_join = bool(decade) or rating_min is not None or rating_max is not None or vote_count_min is not None or bool(search)
     count_sql = f"""
         SELECT COUNT(*) as total
         FROM movie_records r
+        {"INNER JOIN movies_info m ON m.tmdb_id = r.tmdb_id" if need_join else ""}
         WHERE {where_sql}
     """
     cursor.execute(count_sql, params)
@@ -63,6 +98,7 @@ def get_movie_records(
 
     # 查询数据（按观看日期降序排序）
     offset = (page - 1) * limit
+    order_dir = "DESC" if sort_order == "desc" else "ASC"
     sql = f"""
         SELECT
             m.tmdb_id,
@@ -81,10 +117,22 @@ def get_movie_records(
         FROM movies_info m
         INNER JOIN movie_records r ON m.tmdb_id = r.tmdb_id
         WHERE {where_sql}
-        ORDER BY r.watched_date DESC
+        ORDER BY
+            CASE WHEN ? = 'watched_date' THEN 0 ELSE 1 END,
+            CASE WHEN ? = 'release_date' THEN 0 ELSE 1 END,
+            CASE WHEN ? = 'vote_average' THEN 0 ELSE 1 END,
+            CASE WHEN ? = 'vote_count' THEN 0 ELSE 1 END,
+            CASE
+                WHEN ? = 'watched_date' THEN r.watched_date
+                WHEN ? = 'release_date' THEN m.release_date
+                WHEN ? = 'vote_average' THEN m.vote_average
+                WHEN ? = 'vote_count' THEN m.vote_count
+                ELSE NULL
+            END """ + order_dir + """ NULLS LAST,
+            r.watched_date DESC
         LIMIT ? OFFSET ?
     """
-    cursor.execute(sql, params + [limit, offset])
+    cursor.execute(sql, params + [sort_by, sort_by, sort_by, sort_by, sort_by, sort_by, sort_by, sort_by, limit, offset])
     records = [dict_from_row(row) for row in cursor.fetchall()]
 
     conn.close()

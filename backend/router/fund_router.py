@@ -408,6 +408,7 @@ async def get_holdings():
                 nav_result = await manager.get_fund_nav(h.fund_code)
                 holding_dict['last_nav'] = nav_result.get('last_nav')
                 holding_dict['last_nav_date'] = nav_result.get('last_nav_date')
+                holding_dict['returns'] = nav_result.get('returns', {})
                 # 计算市值和盈亏
                 if holding_dict['last_nav']:
                     holding_dict['current_value'] = holding_dict['last_nav'] * h.shares
@@ -416,6 +417,8 @@ async def get_holdings():
                     holding_dict['profit_rate'] = (holding_dict['profit'] / holding_dict['cost_value'] * 100) if holding_dict['cost_value'] > 0 else 0
             except:
                 holding_dict['last_nav'] = None
+                holding_dict['last_nav_date'] = None
+                holding_dict['returns'] = {}
                 holding_dict['current_value'] = 0
                 holding_dict['profit'] = 0
                 holding_dict['profit_rate'] = 0
@@ -584,3 +587,47 @@ async def save_holding_snapshot():
         }
     except Exception as e:
         raise HTTPException(status_code=500, detail=f"保存快照失败: {str(e)}")
+
+
+@router.get("/holdings/daily-change")
+def get_daily_change():
+    """获取日涨幅（最后一个快照相对于倒数第二个快照的涨跌幅）"""
+    try:
+        snapshots = snapshot_db.get_snapshots("", "")
+        if len(snapshots) < 2:
+            return {
+                "success": True,
+                "data": {
+                    "daily_change": None,
+                    "last_date": None,
+                    "prev_date": None,
+                    "last_value": None,
+                    "prev_value": None
+                },
+                "message": "快照数据不足，无法计算日涨幅"
+            }
+
+        # 按日期排序
+        sorted_snapshots = sorted(snapshots, key=lambda s: s.date, reverse=True)
+        last_snapshot = sorted_snapshots[0]
+        prev_snapshot = sorted_snapshots[1]
+
+        # 计算日涨幅和日盈亏
+        last_value = last_snapshot.total_value
+        prev_value = prev_snapshot.total_value
+        daily_change = ((last_value - prev_value) / prev_value * 100) if prev_value > 0 else 0
+        daily_profit = last_value - prev_value
+
+        return {
+            "success": True,
+            "data": {
+                "daily_change": round(daily_change, 2),
+                "daily_profit": round(daily_profit, 2),
+                "last_date": last_snapshot.date,
+                "prev_date": prev_snapshot.date,
+                "last_value": last_value,
+                "prev_value": prev_value
+            }
+        }
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=f"计算日涨幅失败: {str(e)}")

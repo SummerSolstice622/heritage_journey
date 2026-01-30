@@ -127,6 +127,7 @@ class FundDetailService:
         return {
             "name": fund.name,
             "returns": {
+                "1d": fund.return_1d,
                 "1m": fund.return_1m,
                 "3m": fund.return_3m,
                 "6m": fund.return_6m,
