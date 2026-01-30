@@ -1,18 +1,14 @@
 <template>
   <div class="movie-page">
     <!-- 顶部导航 -->
-    <div class="page-header">
-      <div class="header-content">
-        <h1 class="page-title">观影列表</h1>
-        <p class="page-subtitle">记录我看过的电影</p>
-      </div>
-      <div class="header-stats">
+    <HeaderCard title="观影列表" subtitle="记录我看过的电影">
+      <template #stats v-if="stats">
         <div class="stat-item">
           <span class="stat-value">{{ stats.total || 0 }}</span>
           <span class="stat-label">部</span>
         </div>
-      </div>
-    </div>
+      </template>
+    </HeaderCard>
 
     <!-- 主要内容 -->
     <main class="page-main">
@@ -71,11 +67,12 @@
 <script>
 import { ref, reactive, onMounted } from 'vue'
 import MovieCard from './components/MovieCard.vue'
+import HeaderCard from '../components/HeaderCard.vue'
 import { movieAPI } from '../api.js'
 
 export default {
   name: 'MovieList',
-  components: { MovieCard },
+  components: { MovieCard, HeaderCard },
   setup() {
     const loading = ref(false)
     const records = ref([])
@@ -178,56 +175,6 @@ export default {
   padding: 24px;
   background: #f8fafc;
   min-height: calc(100vh - 60px);
-}
-
-.page-header {
-  background: white;
-  border-radius: 12px;
-  padding: 24px;
-  margin-bottom: 24px;
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.1);
-}
-
-.header-content {
-  display: flex;
-  flex-direction: column;
-}
-
-.page-title {
-  font-size: 24px;
-  font-weight: 600;
-  color: var(--dark-text, #1e293b);
-  margin: 0;
-}
-
-.page-subtitle {
-  font-size: 14px;
-  color: var(--light-text, #64748b);
-  margin: 4px 0 0 0;
-}
-
-.header-stats {
-  display: flex;
-  gap: 24px;
-}
-
-.stat-item {
-  text-align: center;
-}
-
-.stat-value {
-  font-size: 32px;
-  font-weight: 600;
-  color: var(--primary-color, #6366f1);
-}
-
-.stat-label {
-  font-size: 14px;
-  color: var(--light-text, #64748b);
-  margin-left: 4px;
 }
 
 .page-main {
