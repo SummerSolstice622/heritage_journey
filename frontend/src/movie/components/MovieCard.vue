@@ -25,7 +25,7 @@
         <span class="badge badge-primary" v-if="record.release_date">{{ record.release_date.substring(0, 4) }}</span>
         <span class="badge badge-info" v-if="record.genres">{{ record.genres }}</span>
         <span class="badge badge-rating" v-if="record.vote_count > 0">
-          <el-icon><Star /></el-icon> {{ record.vote_average.toFixed(1) }}
+          <el-icon><Star /></el-icon> {{ record.vote_average.toFixed(1) }} ({{ record.vote_count }})
         </span>
       </div>
 
@@ -104,6 +104,7 @@ export default {
   flex-direction: column;
   height: 100%;
   overflow: hidden;
+  box-sizing: border-box;
 }
 
 .poster-wrapper {

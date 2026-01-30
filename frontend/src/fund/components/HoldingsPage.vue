@@ -35,6 +35,24 @@
             {{ summary.total_profit_rate >= 0 ? '+' : '' }}{{ summary.total_profit_rate.toFixed(2) }}%
           </div>
         </div>
+        <div class="summary-card" :class="{ 'highlight': dailyChange !== null }">
+          <div class="label">日涨幅</div>
+          <div class="value" :class="dailyChangeClass">
+            <template v-if="dailyChange !== null">
+              {{ dailyChange >= 0 ? '+' : '' }}{{ dailyChange.toFixed(2) }}%
+            </template>
+            <template v-else>-</template>
+          </div>
+        </div>
+        <div class="summary-card" :class="{ 'highlight': dailyProfit !== null }">
+          <div class="label">日盈亏</div>
+          <div class="value" :class="dailyProfitClass">
+            <template v-if="dailyProfit !== null">
+              {{ dailyProfit >= 0 ? '+' : '' }}¥{{ formatMoney(dailyProfit) }}
+            </template>
+            <template v-else>-</template>
+          </div>
+        </div>
       </div>
 
       <!-- 资产走势图 -->
@@ -83,29 +101,44 @@
       <!-- 持有列表 -->
       <div class="holdings-section">
         <h3>持有明细</h3>
-        <el-table :data="holdings" v-loading="loading" stripe>
-          <el-table-column prop="fund_code" label="基金代码" width="100" />
-          <el-table-column prop="fund_name" label="基金名称" min-width="200" />
-          <el-table-column prop="shares" label="持有份额" width="120">
+        <el-table :data="holdings" v-loading="loading" stripe :default-sort="{prop: 'current_value', order: 'descending'}">
+          <el-table-column prop="fund_code" label="基金代码" width="100" sortable />
+          <el-table-column prop="fund_name" label="基金名称" min-width="200" sortable />
+          <el-table-column prop="shares" label="持有份额" width="120" sortable :sort-method="(a, b) => a.shares - b.shares">
             <template #default="{ row }">{{ formatNumber(row.shares, 2) }}</template>
           </el-table-column>
-          <el-table-column prop="cost_price" label="成本价" width="100">
+          <el-table-column prop="cost_price" label="成本价" width="100" sortable :sort-method="(a, b) => (a.cost_price || 0) - (b.cost_price || 0)">
             <template #default="{ row }">{{ formatNumber(row.cost_price, 4) }}</template>
           </el-table-column>
-          <el-table-column prop="last_nav" label="最新净值" width="100">
+          <el-table-column prop="last_nav" label="最新净值" width="120" sortable :sort-method="(a, b) => (a.last_nav || 0) - (b.last_nav || 0)">
             <template #default="{ row }">{{ row.last_nav ? formatNumber(row.last_nav, 4) : '-' }}</template>
           </el-table-column>
-          <el-table-column prop="current_value" label="市值" width="120">
+          <el-table-column prop="last_nav_date" label="更新日期" width="120" sortable />
+          <el-table-column label="近1日" width="100" sortable :sort-method="(a, b) => ((a.returns?.['1d'] || 0) - (b.returns?.['1d'] || 0)) * 100">
+            <template #default="{ row }">
+              <span :class="getReturnClass(row.returns, '1d')">
+                {{ formatReturn(row.returns, '1d') }}
+              </span>
+            </template>
+          </el-table-column>
+          <el-table-column label="近1日盈亏" width="110" sortable :sort-method="(a, b) => getDailyProfit(a) - getDailyProfit(b)">
+            <template #default="{ row }">
+              <span :class="getDailyProfit(row) >= 0 ? 'positive' : 'negative'">
+                {{ getDailyProfit(row) >= 0 ? '+' : '' }}¥{{ formatMoney(getDailyProfit(row)) }}
+              </span>
+            </template>
+          </el-table-column>
+          <el-table-column prop="current_value" label="市值" width="120" sortable :sort-method="(a, b) => (a.current_value || 0) - (b.current_value || 0)">
             <template #default="{ row }">¥{{ formatMoney(row.current_value) }}</template>
           </el-table-column>
-          <el-table-column prop="profit" label="盈亏" width="120">
+          <el-table-column prop="profit" label="盈亏" width="120" sortable :sort-method="(a, b) => (a.profit || 0) - (b.profit || 0)">
             <template #default="{ row }">
               <span :class="row.profit >= 0 ? 'positive' : 'negative'">
                 {{ row.profit >= 0 ? '+' : '' }}¥{{ formatMoney(row.profit) }}
               </span>
             </template>
           </el-table-column>
-          <el-table-column prop="profit_rate" label="盈亏率" width="100">
+          <el-table-column prop="profit_rate" label="盈亏率" width="100" sortable :sort-method="(a, b) => (a.profit_rate || 0) - (b.profit_rate || 0)">
             <template #default="{ row }">
               <span :class="row.profit_rate >= 0 ? 'positive' : 'negative'">
                 {{ row.profit_rate >= 0 ? '+' : '' }}{{ formatNumber(row.profit_rate, 2) }}%
@@ -150,7 +183,7 @@
 </template>
 
 <script>
-import { ref, onMounted, onUnmounted, nextTick, watch } from 'vue'
+import { ref, onMounted, onUnmounted, nextTick, watch, computed } from 'vue'
 import { Plus } from '@element-plus/icons-vue'
 import { ElMessageBox, ElMessage } from 'element-plus'
 import * as echarts from 'echarts'
@@ -182,6 +215,8 @@ export default {
     const saving = ref(false)
     const savingSnapshot = ref(false)
     const chartRef = ref(null)
+    const dailyChange = ref(null)
+    const dailyProfit = ref(null)
     let chart = null
 
     // 时间范围
@@ -424,9 +459,59 @@ export default {
       return value.toFixed(decimals)
     }
 
+    const formatReturn = (returns, period) => {
+      if (!returns || returns[period] === undefined || returns[period] === null) return '-'
+      const value = returns[period]
+      return (value >= 0 ? '+' : '') + value.toFixed(2) + '%'
+    }
+
+    const getReturnClass = (returns, period) => {
+      if (!returns || returns[period] === undefined || returns[period] === null) return ''
+      const value = returns[period]
+      if (value > 0) return 'positive'
+      if (value < 0) return 'negative'
+      return ''
+    }
+
+    // 计算近1日盈亏金额
+    const getDailyProfit = (row) => {
+      if (!row.shares || !row.last_nav || !row.returns?.['1d']) return 0
+      return row.shares * row.last_nav * (row.returns['1d'] / 100)
+    }
+
+    // 计算日涨幅样式
+    const dailyChangeClass = computed(() => {
+      if (dailyChange.value === null) return ''
+      if (dailyChange.value > 0) return 'positive'
+      if (dailyChange.value < 0) return 'negative'
+      return ''
+    })
+
+    // 计算日盈亏样式
+    const dailyProfitClass = computed(() => {
+      if (dailyProfit.value === null) return ''
+      if (dailyProfit.value > 0) return 'positive'
+      if (dailyProfit.value < 0) return 'negative'
+      return ''
+    })
+
+    // 获取日涨幅
+    const fetchDailyChange = async () => {
+      try {
+        const res = await api.get('/fund/holdings/daily-change')
+        if (res.data.success && res.data.data.daily_change !== null) {
+          dailyChange.value = res.data.data.daily_change
+          dailyProfit.value = res.data.data.daily_profit
+        }
+      } catch (error) {
+        console.error('获取日涨幅失败:', error)
+      }
+    }
+
     onMounted(() => {
       fetchHoldings()
       fetchChartData()
+      fetchDailyChange()
       window.addEventListener('resize', handleResize)
     })
 
@@ -455,6 +540,10 @@ export default {
       chartData,
       timeRange,
       customDateRange,
+      dailyChange,
+      dailyProfit,
+      dailyChangeClass,
+      dailyProfitClass,
       onFetchFundInfo,
       showAddDialog,
       showEditDialog,
@@ -464,6 +553,9 @@ export default {
       savingSnapshot,
       formatMoney,
       formatNumber,
+      formatReturn,
+      getReturnClass,
+      getDailyProfit,
       onTimeRangeChange,
       onCustomDateChange
     }
@@ -509,7 +601,7 @@ export default {
 
 .summary-cards {
   display: grid;
-  grid-template-columns: repeat(4, 1fr);
+  grid-template-columns: repeat(5, 1fr);
   gap: 16px;
   margin-bottom: 24px;
 }
@@ -519,6 +611,11 @@ export default {
   border-radius: 8px;
   padding: 16px 20px;
   border: 1px solid #e2e8f0;
+}
+
+.summary-card.highlight {
+  background: linear-gradient(135deg, #f0f9ff 0%, #e0f2fe 100%);
+  border-color: #7dd3fc;
 }
 
 .summary-card .label {

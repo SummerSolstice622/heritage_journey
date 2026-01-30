@@ -1,18 +1,14 @@
 <template>
   <div class="movie-page">
     <!-- 顶部导航 -->
-    <div class="page-header">
-      <div class="header-content">
-        <h1 class="page-title">观影列表</h1>
-        <p class="page-subtitle">记录我看过的电影</p>
-      </div>
-      <div class="header-stats">
+    <HeaderCard title="观影列表" subtitle="记录我看过的电影">
+      <template #stats v-if="stats">
         <div class="stat-item">
           <span class="stat-value">{{ stats.total || 0 }}</span>
           <span class="stat-label">部</span>
         </div>
-      </div>
-    </div>
+      </template>
+    </HeaderCard>
 
     <!-- 主要内容 -->
     <main class="page-main">
@@ -26,6 +22,43 @@
             <el-select v-model="filters.month" @change="fetchRecords" placeholder="观看月份" clearable style="width: 110px">
               <el-option v-for="m in monthOptions" :key="m.value" :label="m.label" :value="m.value" />
             </el-select>
+            <el-select v-model="filters.decade" @change="fetchRecords" placeholder="出品年代" clearable style="width: 130px">
+              <el-option v-for="d in decades" :key="d" :label="d" :value="d" />
+            </el-select>
+            <el-select v-model="filters.vote_count_min" @change="fetchRecords" placeholder="评分人数" clearable style="width: 130px">
+              <el-option v-for="v in voteCountOptions" :key="v.value" :label="v.label" :value="v.value" />
+            </el-select>
+            <el-input v-model="filters.search" @input="onSearch" placeholder="搜索电影名" clearable style="width: 160px">
+              <template #prefix>
+                <el-icon><Search /></el-icon>
+              </template>
+            </el-input>
+            <el-select v-model="filters.sort_by" @change="fetchRecords" placeholder="排序" style="width: 140px">
+              <el-option v-for="s in sortOptions" :key="s.value" :label="s.label" :value="s.value" />
+            </el-select>
+            <div class="rating-filter">
+              <span class="rating-label">评分</span>
+              <el-slider
+                v-model="ratingRange"
+                range
+                :min="0"
+                :max="10"
+                :step="0.5"
+                :marks="ratingMarks"
+                :tooltip-formatter="(val) => val + '分'"
+                @input="onRatingChange"
+                style="width: 200px"
+              />
+              <el-button
+                v-if="ratingRange[0] !== 0 || ratingRange[1] !== 10"
+                type="info"
+                link
+                size="small"
+                @click="clearRatingFilter"
+              >
+                重置
+              </el-button>
+            </div>
           </div>
         </div>
 
@@ -69,13 +102,15 @@
 </template>
 
 <script>
-import { ref, reactive, onMounted } from 'vue'
+import { ref, reactive, onMounted, watch } from 'vue'
+import { Search } from '@element-plus/icons-vue'
 import MovieCard from './components/MovieCard.vue'
+import HeaderCard from '../components/HeaderCard.vue'
 import { movieAPI } from '../api.js'
 
 export default {
   name: 'MovieList',
-  components: { MovieCard },
+  components: { MovieCard, HeaderCard, Search },
   setup() {
     const loading = ref(false)
     const records = ref([])
@@ -91,8 +126,65 @@ export default {
 
     const filters = reactive({
       year: '',
-      month: ''
+      month: '',
+      decade: '',
+      rating_min: null,
+      rating_max: null,
+      vote_count_min: null,
+      search: '',
+      sort_by: 'watched_date'
     })
+
+    const ratingRange = ref([0, 10])
+
+    const ratingMarks = {
+      0: '0',
+      5: '5',
+      10: '10'
+    }
+
+    const decades = [
+      '1920s', '1930s', '1940s', '1950s', '1960s',
+      '1970s', '1980s', '1990s', '2000s', '2010s', '2020s'
+    ]
+
+    const voteCountOptions = [
+      { value: 100, label: '100+人' },
+      { value: 500, label: '500+人' },
+      { value: 1000, label: '1000+人' },
+      { value: 5000, label: '5000+人' },
+      { value: 10000, label: '1万+人' },
+      { value: 50000, label: '5万+人' },
+      { value: 100000, label: '10万+人' }
+    ]
+
+    const sortOptions = [
+      { value: 'watched_date', label: '观看日期' },
+      { value: 'release_date', label: '出品年份' },
+      { value: 'vote_average', label: '评分' },
+      { value: 'vote_count', label: '评分人数' }
+    ]
+
+    let searchTimer = null
+    const onSearch = () => {
+      if (searchTimer) clearTimeout(searchTimer)
+      searchTimer = setTimeout(() => {
+        fetchRecords()
+      }, 300)
+    }
+
+    const onRatingChange = () => {
+      filters.rating_min = ratingRange.value[0]
+      filters.rating_max = ratingRange.value[1]
+      fetchRecords()
+    }
+
+    const clearRatingFilter = () => {
+      ratingRange.value = [0, 10]
+      filters.rating_min = null
+      filters.rating_max = null
+      fetchRecords()
+    }
 
     const monthOptions = [
       { value: '01', label: '1月' },
@@ -113,7 +205,7 @@ export default {
       try {
         const res = await movieAPI.getYears()
         if (res.data.success) {
-          years.value = res.data.data
+          years.value = res.data.data.filter(y => y)
         }
       } catch (error) {
         console.error('获取年份失败:', error)
@@ -138,7 +230,13 @@ export default {
           page: currentPage.value,
           limit: pagination.limit,
           year: filters.year || undefined,
-          month: filters.month || undefined
+          month: filters.month || undefined,
+          decade: filters.decade || undefined,
+          rating_min: filters.rating_min || undefined,
+          rating_max: filters.rating_max || undefined,
+          vote_count_min: filters.vote_count_min || undefined,
+          search: filters.search || undefined,
+          sort_by: filters.sort_by
         }
         const res = await movieAPI.getRecords(params)
         if (res.data.success) {
@@ -167,6 +265,14 @@ export default {
       pagination,
       filters,
       monthOptions,
+      decades,
+      voteCountOptions,
+      sortOptions,
+      ratingRange,
+      ratingMarks,
+      onSearch,
+      onRatingChange,
+      clearRatingFilter,
       fetchRecords
     }
   }
@@ -178,56 +284,6 @@ export default {
   padding: 24px;
   background: #f8fafc;
   min-height: calc(100vh - 60px);
-}
-
-.page-header {
-  background: white;
-  border-radius: 12px;
-  padding: 24px;
-  margin-bottom: 24px;
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.1);
-}
-
-.header-content {
-  display: flex;
-  flex-direction: column;
-}
-
-.page-title {
-  font-size: 24px;
-  font-weight: 600;
-  color: var(--dark-text, #1e293b);
-  margin: 0;
-}
-
-.page-subtitle {
-  font-size: 14px;
-  color: var(--light-text, #64748b);
-  margin: 4px 0 0 0;
-}
-
-.header-stats {
-  display: flex;
-  gap: 24px;
-}
-
-.stat-item {
-  text-align: center;
-}
-
-.stat-value {
-  font-size: 32px;
-  font-weight: 600;
-  color: var(--primary-color, #6366f1);
-}
-
-.stat-label {
-  font-size: 14px;
-  color: var(--light-text, #64748b);
-  margin-left: 4px;
 }
 
 .page-main {
@@ -248,6 +304,19 @@ export default {
 .filter-row {
   display: flex;
   gap: 12px;
+  align-items: center;
+}
+
+.rating-filter {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.rating-label {
+  font-size: 14px;
+  color: var(--light-text, #64748b);
+  white-space: nowrap;
 }
 
 .result-bar {
@@ -293,11 +362,14 @@ export default {
 
 /* 网格布局 - 与遗产列表一致 */
 .grid {
-  display: grid;
+  display: flex;
+  flex-wrap: wrap;
   gap: 20px;
 }
 
-.grid-3 {
-  grid-template-columns: repeat(auto-fill, minmax(320px, 1fr));
+/* 电影卡片在flex容器中的样式 */
+.grid > :deep(.movie-card) {
+  flex: 1 1 320px;
+  min-width: 320px;
 }
 </style>

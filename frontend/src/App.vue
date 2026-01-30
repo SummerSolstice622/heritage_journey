@@ -310,8 +310,8 @@ html, body {
 }
 
 .container {
-  max-width: 1400px;
-  margin: 0 auto;
+  max-width: 100%;
+  margin: 0;
   padding: 0 24px;
 }
 
@@ -343,13 +343,14 @@ html, body {
 }
 
 .nav-container {
-  max-width: 1400px;
-  margin: 0 auto;
+  max-width: 100%;
+  margin: 0;
   padding: 0 24px;
   display: flex;
   justify-content: space-between;
   align-items: center;
   height: 100%;
+  width: 100%;
 }
 
 .nav-brand {
