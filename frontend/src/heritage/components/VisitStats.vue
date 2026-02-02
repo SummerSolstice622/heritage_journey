@@ -1,8 +1,8 @@
 <template>
   <div class="heritage-page">
     <!-- 顶部导航 -->
-    <AppHeader 
-      :stats="pageStats" 
+    <AppHeader
+      :stats="pageStats"
       title="到访统计"
       subtitle="历年世界遗产到访趋势"
       :show-actions="false"
@@ -25,9 +25,9 @@
 
         <!-- 数据表格 -->
         <div class="stats-table-wrapper">
-          <el-table 
-            :data="sortedStats" 
-            stripe 
+          <el-table
+            :data="sortedStats"
+            stripe
             style="width: 100%"
             :default-sort="{ prop: 'year', order: 'descending' }"
             @sort-change="handleSortChange"
@@ -118,13 +118,13 @@ export default {
     const sortedStats = computed(() => {
       const data = [...visitStats.value]
       if (!sortProp.value) return data
-      
+
       data.sort((a, b) => {
         let valA = a[sortProp.value]
         let valB = b[sortProp.value]
         return sortOrder.value === 'ascending' ? valA - valB : valB - valA
       })
-      
+
       return data
     })
 
@@ -150,7 +150,7 @@ export default {
       }
 
       chart = echarts.init(chartRef.value)
-      
+
       const years = visitStats.value.map(item => item.year)
       const cumulativeTotal = visitStats.value.map(item => item.cumulative_total)
       const cultural = visitStats.value.map(item => item.cultural)

@@ -1,0 +1,235 @@
+/* 公共组件样式 - 确保所有页面风格统一 */
+
+/* ============================
+   页面布局样式
+   ============================ */
+.page-wrapper {
+  padding: 24px;
+  background: #f8fafc;
+  min-height: calc(100vh - 60px);
+}
+
+.page-main {
+  padding-bottom: 40px;
+}
+
+.page-container {
+  background: white;
+  border-radius: 12px;
+  padding: 24px;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.1);
+  max-width: 100%;
+}
+
+/* ============================
+   筛选栏样式
+   ============================ */
+.filter-bar {
+  background: white;
+  border-radius: 12px;
+  padding: 16px 20px;
+  margin-bottom: 20px;
+  box-shadow: 0 2px 12px rgba(0, 0, 0, 0.06);
+}
+
+.filter-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  align-items: center;
+}
+
+.filter-options {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  padding: 6px 12px;
+  background: #f8f9fa;
+  border-radius: 6px;
+  border: 1px solid var(--border-color, #e2e8f0);
+}
+
+.filter-actions {
+  display: flex;
+  gap: 8px;
+  margin-left: auto;
+}
+
+/* ============================
+   结果栏样式
+   ============================ */
+.result-bar {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 16px;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+
+.result-count {
+  font-size: 14px;
+  color: var(--gray-text, #64748b);
+}
+
+/* ============================
+   表格样式
+   ============================ */
+.data-table {
+  border-radius: 8px;
+  overflow: hidden;
+}
+
+.data-table :deep(.el-table) {
+  border-radius: 8px;
+  overflow: hidden;
+}
+
+.data-table :deep(.el-table th) {
+  background: #f8f9fa !important;
+  font-weight: 600;
+  color: var(--dark-text, #1e293b);
+}
+
+.data-table :deep(.el-table td) {
+  color: var(--dark-text, #1e293b);
+}
+
+.data-table :deep(.el-table--striped .el-table__body tr.el-table__row--striped td) {
+  background: #fafafa;
+}
+
+.data-table :deep(.el-table__row:hover > td) {
+  background: #f1f5f9 !important;
+}
+
+/* ============================
+   分页样式
+   ============================ */
+.pagination-bar {
+  display: flex;
+  justify-content: center;
+  margin-top: 24px;
+}
+
+/* ============================
+   卡片网格样式
+   ============================ */
+.card-grid {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 20px;
+}
+
+.card-grid-3 > * {
+  flex: 1 1 320px;
+  min-width: 320px;
+}
+
+.card-grid-4 > * {
+  flex: 1 1 280px;
+  min-width: 280px;
+}
+
+/* ============================
+   统计项样式
+   ============================ */
+.stat-item {
+  text-align: center;
+}
+
+.stat-item .stat-value {
+  display: block;
+  font-size: 28px;
+  font-weight: 600;
+  color: var(--primary-color, #6366f1);
+  line-height: 1.2;
+}
+
+.stat-item .stat-label {
+  font-size: 12px;
+  color: #909399;
+}
+
+.stat-divider {
+  width: 1px;
+  height: 40px;
+  background: var(--border-color, #e2e8f0);
+}
+
+/* ============================
+   加载和空状态
+   ============================ */
+.loading-state,
+.empty-state {
+  padding: 60px 20px;
+  text-align: center;
+  color: var(--gray-text, #64748b);
+}
+
+.loading-spinner {
+  width: 40px;
+  height: 40px;
+  border: 3px solid var(--border-color, #e2e8f0);
+  border-top-color: var(--primary-color, #6366f1);
+  border-radius: 50%;
+  animation: spin 1s linear infinite;
+  margin: 0 auto 16px;
+}
+
+@keyframes spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+/* ============================
+   数值颜色
+   ============================ */
+.text-positive {
+  color: #10b981;
+}
+
+.text-negative {
+  color: #ef4444;
+}
+
+.text-neutral {
+  color: #64748b;
+}
+
+/* ============================
+   徽章样式
+   ============================ */
+.badge {
+  display: inline-block;
+  padding: 4px 12px;
+  border-radius: 20px;
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.badge-primary {
+  background: rgba(99, 102, 241, 0.1);
+  color: var(--primary-color, #6366f1);
+}
+
+.badge-success {
+  background: rgba(16, 185, 129, 0.1);
+  color: var(--success-color, #10b981);
+}
+
+.badge-warning {
+  background: rgba(245, 158, 11, 0.1);
+  color: var(--warning-color, #f59e0b);
+}
+
+.badge-danger {
+  background: rgba(239, 68, 68, 0.1);
+  color: var(--danger-color, #ef4444);
+}
+
+.badge-info {
+  background: rgba(59, 130, 246, 0.1);
+  color: var(--info-color, #3b82f6);
+}

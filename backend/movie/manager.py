@@ -2,16 +2,18 @@
 电影管理器
 封装电影相关的业务逻辑
 """
-import asyncio
+
 import os
 import sys
-from typing import Dict, Any, List, Optional
+from typing import List, Optional
 
-sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+sys.path.insert(
+    0, os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+)  # noqa: E402
 
-from .model import Movie
-from .builder import MovieBuilder
-from .tmdb_client import TMDBClient, get_tmdb_client
+from .builder import MovieBuilder  # noqa: E402
+from .model import Movie  # noqa: E402
+from .tmdb_client import TMDBClient, get_tmdb_client  # noqa: E402
 
 
 class MovieManager:
@@ -70,13 +72,17 @@ class MovieManager:
         movies = [MovieBuilder.from_dict(item) for item in results]
         return movies
 
-    async def get_recommendations(self, movie_id: int, language: str = "zh-CN") -> List[Movie]:
+    async def get_recommendations(
+        self, movie_id: int, language: str = "zh-CN"
+    ) -> List[Movie]:
         """获取电影推荐"""
         results = await self.client.get_movie_recommendations(movie_id, language)
         movies = [MovieBuilder.from_dict(item) for item in results]
         return movies
 
-    async def get_similar_movies(self, movie_id: int, language: str = "zh-CN") -> List[Movie]:
+    async def get_similar_movies(
+        self, movie_id: int, language: str = "zh-CN"
+    ) -> List[Movie]:
         """获取相似电影"""
         results = await self.client.get_similar_movies(movie_id, language)
         movies = [MovieBuilder.from_dict(item) for item in results]

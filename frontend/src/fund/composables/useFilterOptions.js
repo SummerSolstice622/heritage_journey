@@ -75,7 +75,7 @@ export function useFilterOptions() {
       if (currentFilters.value.currency) {
         params.append('currency', currentFilters.value.currency)
       }
-      
+
       const response = await api.get(`${API_BASE}/linked-filter-options?${params}`)
       if (response.data.success) {
         indices.value = [...response.data.indices, { name: '其他' }]
@@ -102,11 +102,11 @@ export function useFilterOptions() {
 
     // 调用联动 API 更新所有选项
     await fetchLinkedFilterOptions()
-    
+
     // 检查当前选中的类别和货币是否仍然可用
     const availableCategories = categories.value.map(c => c.code)
     const availableCurrencies = currencies.value.map(c => c.code)
-    
+
     if (currentFilters.value.category && !availableCategories.includes(currentFilters.value.category)) {
       currentFilters.value.category = ''
     }

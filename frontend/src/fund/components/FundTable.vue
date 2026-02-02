@@ -133,23 +133,7 @@
       <!-- 最新净值日期 -->
       <el-table-column prop="last_nav_date" label="更新日期" width="120" sortable="custom">
       </el-table-column>
-
-      <!-- AI 按钮 -->
-      <el-table-column label="AI" width="70" fixed="right">
-        <template #default="{ row }">
-          <el-button type="primary" link size="small" @click="showAI(row)">
-            <el-icon><ChatDotRound /></el-icon>
-          </el-button>
-        </template>
-      </el-table-column>
     </el-table>
-
-    <!-- AI 对话框 -->
-    <FundLLMDialog
-      v-model="aiDialogVisible"
-      :fund-code="selectedFund?.code || ''"
-      :fund-name="selectedFund?.name || ''"
-    />
 
     <!-- 空状态 -->
     <div v-if="!loading && funds.length === 0" class="empty-state">
@@ -161,12 +145,10 @@
 
 <script>
 import { ref } from 'vue'
-import { ChatDotRound } from '@element-plus/icons-vue'
-import FundLLMDialog from './FundLLMDialog.vue'
 
 export default {
   name: 'FundTable',
-  components: { ChatDotRound, FundLLMDialog },
+  components: {},
   props: {
     funds: { type: Array, default: () => [] },
     loading: { type: Boolean, default: false },
@@ -240,15 +222,6 @@ export default {
       return valueA - valueB
     }
 
-    // AI 对话框
-    const aiDialogVisible = ref(false)
-    const selectedFund = ref(null)
-
-    const showAI = (fund) => {
-      selectedFund.value = fund
-      aiDialogVisible.value = true
-    }
-
     return {
       formatNumber,
       formatReturn,
@@ -257,10 +230,7 @@ export default {
       handleSortChange,
       formatPeriodReturn,
       getPeriodReturnClass,
-      sortPeriodReturn,
-      aiDialogVisible,
-      selectedFund,
-      showAI
+      sortPeriodReturn
     }
   }
 }

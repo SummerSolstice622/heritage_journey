@@ -1,8 +1,6 @@
 """
 Test cases for heritage continent-stats API endpoint
 """
-import pytest
-from datetime import date
 
 
 class TestGetContinentStats:
@@ -56,12 +54,15 @@ class TestGetContinentStats:
         data = response.json()
 
         totals = [c["total"] for c in data["data"]]
-        assert totals == sorted(totals, reverse=True), \
-            "Continents should be sorted by total descending"
+        assert totals == sorted(
+            totals, reverse=True
+        ), "Continents should be sorted by total descending"
 
     def test_continent_stats_visited_only_false(self, client):
         """Test getting all continent stats (not just visited)"""
-        response = client.get("/heritage/continent-stats", params={"visited_only": False})
+        response = client.get(
+            "/heritage/continent-stats", params={"visited_only": False}
+        )
         assert response.status_code == 200
         data = response.json()
 
@@ -71,7 +72,9 @@ class TestGetContinentStats:
 
     def test_continent_stats_visited_only_true(self, client):
         """Test getting only visited continent stats"""
-        response = client.get("/heritage/continent-stats", params={"visited_only": True})
+        response = client.get(
+            "/heritage/continent-stats", params={"visited_only": True}
+        )
         assert response.status_code == 200
         data = response.json()
 
@@ -97,8 +100,9 @@ class TestContinentStatsIntegration:
         sites_total = stats_data["data"]["total_heritage_sites"]
 
         # They should be equal (no duplicates)
-        assert continent_total == sites_total, \
-            f"Continent total ({continent_total}) should match sites total ({sites_total})"
+        assert (
+            continent_total == sites_total
+        ), f"Continent total ({continent_total}) should match sites total ({sites_total})"
 
     def test_visited_matches_stats(self, client):
         """Test that continent visited matches overall visited"""
@@ -112,5 +116,6 @@ class TestContinentStatsIntegration:
         sites_visited = stats_data["data"]["visited_heritage_sites"]
 
         # They should be equal
-        assert continent_visited == sites_visited, \
-            f"Continent visited ({continent_visited}) should match sites visited ({sites_visited})"
+        assert (
+            continent_visited == sites_visited
+        ), f"Continent visited ({continent_visited}) should match sites visited ({sites_visited})"

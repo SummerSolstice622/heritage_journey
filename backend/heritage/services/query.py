@@ -2,7 +2,8 @@
 遗产查询服务
 职责：封装遗产查询相关的业务逻辑
 """
-from typing import Any, Dict, List, Optional, Tuple
+
+from typing import Dict, List, Optional, Tuple
 
 from ..cache import HeritageCache, VisitCache
 from ..models import WorldHeritage
@@ -33,63 +34,69 @@ class HeritageQueryService:
     def _apply_filters(
         self,
         sites: List[WorldHeritage],
-        country: str = '',
-        category: str = '',
-        date_inscribed: str = '',
-        search: str = '',
+        country: str = "",
+        category: str = "",
+        date_inscribed: str = "",
+        search: str = "",
         visited_only: bool = False,
-        visit_year: str = '',
+        visit_year: str = "",
         transboundary: Optional[bool] = None,
         danger: Optional[bool] = None,
     ) -> List[WorldHeritage]:
         """应用通用过滤条件"""
         filtered = sites
-        
+
         if country:
             # 精确匹配国家名（支持跨国遗产的多个国家）
             filtered = [
-                s for s in filtered
-                if country in s.countries or country == s.country_zh or country == s.country_en
+                s
+                for s in filtered
+                if country in s.countries
+                or country == s.country_zh
+                or country == s.country_en
             ]
-        
+
         if category:
             filtered = [s for s in filtered if s.category == category]
-        
+
         if date_inscribed:
             try:
                 year = int(date_inscribed)
                 filtered = [s for s in filtered if s.date_inscribed == year]
             except ValueError:
                 pass
-        
+
         if search:
             search_lower = search.lower()
             filtered = [
-                s for s in filtered
+                s
+                for s in filtered
                 if search_lower in s.name_en.lower()
-                or search_lower in (s.name_zh or '').lower()
+                or search_lower in (s.name_zh or "").lower()
                 or search_lower in s.short_description_en.lower()
             ]
-        
+
         if visited_only:
             filtered = [s for s in filtered if self._is_visited(s.unique_number)]
-        
+
         if visit_year:
             filtered = [
-                s for s in filtered
-                if (visit_date := self._get_visit_date(s.unique_number)) and visit_date.startswith(visit_year)
+                s
+                for s in filtered
+                if (visit_date := self._get_visit_date(s.unique_number))
+                and visit_date.startswith(visit_year)
             ]
-        
+
         if transboundary is True:
             filtered = [s for s in filtered if s.is_transboundary]
         elif transboundary is False:
             filtered = [s for s in filtered if not s.is_transboundary]
-        
+
         if danger is True:
             filtered = [s for s in filtered if s.danger == 1]
         elif danger is False:
             filtered = [s for s in filtered if s.danger == 0]
-        
+
         return filtered
 
     def get_all(self) -> List[WorldHeritage]:
@@ -102,16 +109,16 @@ class HeritageQueryService:
 
     def filter(
         self,
-        country: str = '',
-        category: str = '',
-        date_inscribed: str = '',
-        search: str = '',
+        country: str = "",
+        category: str = "",
+        date_inscribed: str = "",
+        search: str = "",
         visited_only: bool = False,
-        visit_year: str = '',
+        visit_year: str = "",
         transboundary: Optional[bool] = None,
         danger: Optional[bool] = None,
         page: int = 1,
-        limit: int = 20
+        limit: int = 20,
     ) -> Tuple[List[WorldHeritage], int, Dict[str, int]]:
         """多条件筛选遗产"""
         all_sites = self._cache.get_all()
@@ -137,19 +144,19 @@ class HeritageQueryService:
 
         # 分页
         offset = (page - 1) * limit
-        paginated = filtered[offset:offset + limit]
+        paginated = filtered[offset : offset + limit]
 
         return paginated, len(filtered), by_category
 
     def get_countries(
         self,
-        category: str = '',
-        date_inscribed: str = '',
-        search: str = '',
+        category: str = "",
+        date_inscribed: str = "",
+        search: str = "",
         visited_only: bool = False,
-        visit_year: str = '',
+        visit_year: str = "",
         transboundary: Optional[bool] = None,
-        danger: Optional[bool] = None
+        danger: Optional[bool] = None,
     ) -> List[Dict[str, str]]:
         """获取所有国家列表（下拉框联动）"""
         all_sites = self._cache.get_all()
@@ -170,17 +177,17 @@ class HeritageQueryService:
                 if c:
                     countries_set.add(c)
 
-        return [{'country_zh': c} for c in sorted(countries_set)]
+        return [{"country_zh": c} for c in sorted(countries_set)]
 
     def get_categories(
         self,
-        country: str = '',
-        date_inscribed: str = '',
-        search: str = '',
+        country: str = "",
+        date_inscribed: str = "",
+        search: str = "",
         visited_only: bool = False,
-        visit_year: str = '',
+        visit_year: str = "",
         transboundary: Optional[bool] = None,
-        danger: Optional[bool] = None
+        danger: Optional[bool] = None,
     ) -> List[str]:
         """获取所有类别（下拉框联动）"""
         all_sites = self._cache.get_all()
@@ -199,14 +206,14 @@ class HeritageQueryService:
 
     def get_years(
         self,
-        country: str = '',
-        category: str = '',
-        date_inscribed: str = '',
-        search: str = '',
+        country: str = "",
+        category: str = "",
+        date_inscribed: str = "",
+        search: str = "",
         visited_only: bool = False,
-        visit_year: str = '',
+        visit_year: str = "",
         transboundary: Optional[bool] = None,
-        danger: Optional[bool] = None
+        danger: Optional[bool] = None,
     ) -> List[int]:
         """获取所有列入年份（下拉框联动）"""
         all_sites = self._cache.get_all()
@@ -226,16 +233,16 @@ class HeritageQueryService:
 
     def get_visit_years(
         self,
-        country: str = '',
-        category: str = '',
-        date_inscribed: str = '',
-        search: str = '',
+        country: str = "",
+        category: str = "",
+        date_inscribed: str = "",
+        search: str = "",
         transboundary: Optional[bool] = None,
-        danger: Optional[bool] = None
+        danger: Optional[bool] = None,
     ) -> List[int]:
         """获取所有有访问记录的年份（下拉框联动）"""
         all_sites = self._cache.get_all()
-        
+
         filtered = self._apply_filters(
             all_sites,
             country=country,
@@ -246,7 +253,7 @@ class HeritageQueryService:
             transboundary=transboundary,
             danger=danger,
         )
-        
+
         visit_years = set()
         for site in filtered:
             visit_date = self._get_visit_date(site.unique_number)
@@ -260,9 +267,7 @@ class HeritageQueryService:
         return sorted(visit_years, reverse=True)
 
     def get_visited_sites(
-        self,
-        page: int = 1,
-        limit: int = 20
+        self, page: int = 1, limit: int = 20
     ) -> Tuple[List[WorldHeritage], int]:
         """获取已访问的遗产"""
         all_sites = self._cache.get_all()
@@ -270,4 +275,4 @@ class HeritageQueryService:
         visited.sort(key=lambda x: x.unique_number)
 
         offset = (page - 1) * limit
-        return visited[offset:offset + limit], len(visited)
+        return visited[offset : offset + limit], len(visited)

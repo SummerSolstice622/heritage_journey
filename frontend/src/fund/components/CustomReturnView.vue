@@ -75,19 +75,19 @@
 
     <!-- 数据表格 -->
     <div class="table-container" v-loading="loading">
-      <el-table 
-        v-if="hasData" 
-        :data="tableData" 
-        stripe 
+      <el-table
+        v-if="hasData"
+        :data="tableData"
+        stripe
         :max-height="500"
         style="width: 100%"
       >
         <el-table-column prop="code" label="基金代码" width="100" fixed />
         <el-table-column prop="name" label="基金名称" min-width="200" fixed show-overflow-tooltip />
-        
+
         <!-- 动态时间列 -->
-        <el-table-column 
-          v-for="col in periodColumns" 
+        <el-table-column
+          v-for="col in periodColumns"
           :key="col.key"
           :prop="col.key"
           :label="col.label"
@@ -102,10 +102,10 @@
         </el-table-column>
 
         <!-- 总收益列 -->
-        <el-table-column 
-          prop="total_return" 
-          label="总收益" 
-          width="100" 
+        <el-table-column
+          prop="total_return"
+          label="总收益"
+          width="100"
           align="center"
           fixed="right"
         >
@@ -140,7 +140,7 @@ export default {
   setup(props) {
     const granularity = ref('year')
     const loading = ref(false)
-    
+
     // 年选择
     const currentYear = new Date().getFullYear()
     const startYear = ref(currentYear - 4)
@@ -227,7 +227,7 @@ export default {
       try {
         const fundCodes = props.funds.map(f => f.code)
         let periods = []
-        
+
         if (granularity.value === 'year') {
           // 生成年份列表
           for (let y = startYear.value; y <= endYear.value; y++) {
@@ -341,7 +341,7 @@ export default {
         // 过滤掉所有期间都没有数据的基金（未成立或数据缺失）
         const filteredData = Object.values(fundData).filter(row => {
           // 检查是否至少有一个期间有数据
-          const hasAnyPeriodData = periodColumns.value.some(col => 
+          const hasAnyPeriodData = periodColumns.value.some(col =>
             row[col.key] !== null && row[col.key] !== undefined
           )
           return hasAnyPeriodData
@@ -391,7 +391,7 @@ export default {
       const ws = XLSX.utils.aoa_to_sheet([headers, ...rows])
       const wb = XLSX.utils.book_new()
       XLSX.utils.book_append_sheet(wb, ws, '自定义收益')
-      
+
       const granularityName = { year: '年', month: '月', day: '日' }[granularity.value]
       const filename = `基金${granularityName}收益_${new Date().toISOString().slice(0, 10)}.xlsx`
       XLSX.writeFile(wb, filename)

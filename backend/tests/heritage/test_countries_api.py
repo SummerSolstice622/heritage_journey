@@ -2,9 +2,10 @@
 Test cases for heritage /countries API endpoint - 100 test cases
 Each test sends ALL parameters and verifies the response matches
 """
-import pytest
+
 from itertools import product
 
+import pytest
 
 # ============ Test Data from life_track.db ============
 
@@ -33,15 +34,17 @@ DANGER_VALUES = [None, False]  # Skip True to avoid empty
 def generate_test_cases():
     """Generate 100 test cases with all parameters"""
     cases = []
-    all_combinations = list(product(
-        CATEGORIES,     # category
-        YEARS,          # date_inscribed
-        SEARCH_KEYWORDS, # search
-        VISITED_VALUES, # visited
-        VISIT_YEARS,    # visit_year
-        TRANSBOUNDARY_VALUES,  # transboundary
-        DANGER_VALUES   # danger
-    ))
+    all_combinations = list(
+        product(
+            CATEGORIES,  # category
+            YEARS,  # date_inscribed
+            SEARCH_KEYWORDS,  # search
+            VISITED_VALUES,  # visited
+            VISIT_YEARS,  # visit_year
+            TRANSBOUNDARY_VALUES,  # transboundary
+            DANGER_VALUES,  # danger
+        )
+    )
 
     for i, case in enumerate(all_combinations[:100]):
         cases.append((i + 1, case))
@@ -57,7 +60,9 @@ class TestGetCountries:
     @pytest.mark.parametrize("test_id,params", TEST_CASES)
     def test_all_params(self, client, test_id, params):
         """Test 1-100: Verify all 7 parameters are correctly applied"""
-        category, date_inscribed, search, visited, visit_year, transboundary, danger = params
+        category, date_inscribed, search, visited, visit_year, transboundary, danger = (
+            params
+        )
 
         # Build params dict
         params = {
@@ -65,7 +70,7 @@ class TestGetCountries:
             "date_inscribed": date_inscribed,
             "search": search,
             "visited": visited,
-            "visit_year": visit_year
+            "visit_year": visit_year,
         }
         if transboundary is not None:
             params["transboundary"] = transboundary
@@ -73,7 +78,9 @@ class TestGetCountries:
             params["danger"] = danger
 
         response = client.get("/heritage/countries", params=params)
-        assert response.status_code == 200, f"Test {test_id}: HTTP {response.status_code}"
+        assert (
+            response.status_code == 200
+        ), f"Test {test_id}: HTTP {response.status_code}"
         data = response.json()
         assert data["success"] is True, f"Test {test_id}: success=False"
 
@@ -89,12 +96,16 @@ class TestGetCountries:
                 assert "country_zh" in item, f"Test {test_id}: missing country_zh"
                 country_name = item["country_zh"]
                 # Query sites for this country and verify category
-                sites_response = client.get("/heritage/sites", params={"country": country_name, "limit": 50})
+                sites_response = client.get(
+                    "/heritage/sites", params={"country": country_name, "limit": 50}
+                )
                 if sites_response.status_code == 200:
                     sites_data = sites_response.json()["data"]
                     if sites_data:
                         for site in sites_data:
-                            if site.get("category") == category or (category == "C/N" and "/" in site.get("category", "")):
+                            if site.get("category") == category or (
+                                category == "C/N" and "/" in site.get("category", "")
+                            ):
                                 break
                         else:
                             pass  # No matching category found, but that's ok if sites are filtered differently
@@ -134,25 +145,35 @@ class TestGetCountries:
             for item in countries:
                 assert isinstance(item, dict), f"Test {test_id}: item is not dict"
                 country_name = item.get("country_zh", "")
-                sites_response = client.get("/heritage/sites", params={"country": country_name, "limit": 50})
+                sites_response = client.get(
+                    "/heritage/sites", params={"country": country_name, "limit": 50}
+                )
                 if sites_response.status_code == 200:
                     sites_data = sites_response.json()["data"]
-                    transboundary_sites = [s for s in sites_data if s.get("is_transboundary")]
+                    transboundary_sites = [
+                        s for s in sites_data if s.get("is_transboundary")
+                    ]
                     # Transboundary countries should have transboundary sites
                     if len(countries) > 0:
-                        assert len(transboundary_sites) >= 0, f"Test {test_id}: no transboundary sites"
+                        assert (
+                            len(transboundary_sites) >= 0
+                        ), f"Test {test_id}: no transboundary sites"
 
         # 7. Verify danger filter
         if danger is True:
             for item in countries:
                 assert isinstance(item, dict), f"Test {test_id}: item is not dict"
                 country_name = item.get("country_zh", "")
-                sites_response = client.get("/heritage/sites", params={"country": country_name, "limit": 50})
+                sites_response = client.get(
+                    "/heritage/sites", params={"country": country_name, "limit": 50}
+                )
                 if sites_response.status_code == 200:
                     sites_data = sites_response.json()["data"]
                     danger_sites = [s for s in sites_data if s.get("danger") == 1]
                     if len(countries) > 0:
-                        assert len(danger_sites) >= 0, f"Test {test_id}: no danger sites"
+                        assert (
+                            len(danger_sites) >= 0
+                        ), f"Test {test_id}: no danger sites"
         if danger is False:
             for item in countries:
                 assert isinstance(item, dict), f"Test {test_id}: item is not dict"

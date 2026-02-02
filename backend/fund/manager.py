@@ -2,15 +2,16 @@
 基金业务管理器（门面类）
 协调各服务层，对外提供统一接口
 """
+
 from typing import Any, Dict, List, Optional
 
-from .core.cache import FundCache, FundDetailCache
 from .api.client import EastMoneyClient, get_client
+from .core.cache import FundCache, FundDetailCache
 from .services import (
-    FundLoaderService, 
-    FundQueryService, 
-    FundDetailService,
     FilterOptionsService,
+    FundDetailService,
+    FundLoaderService,
+    FundQueryService,
 )
 
 
@@ -71,7 +72,11 @@ class FundManager:
         await self._loader.load_all_funds()
 
         # 按指数筛选
-        funds = self._loader.filter_by_index(index_names) if index_names else self._cache.get_all()
+        funds = (
+            self._loader.filter_by_index(index_names)
+            if index_names
+            else self._cache.get_all()
+        )
 
         # QDII筛选
         if is_qdii is not None:
@@ -83,7 +88,7 @@ class FundManager:
             fund_types=fund_types,
             categories=categories,
             currencies=currencies,
-            search=search
+            search=search,
         )
 
         # 联接基金筛选
@@ -120,33 +125,39 @@ class FundManager:
         await self._ensure_initialized()
         return await self._detail.get_fund_nav(fund_code)
 
-    async def get_filter_options(self, fund_type: str = "", is_qdii: Optional[bool] = None) -> Dict[str, Any]:
+    async def get_filter_options(
+        self, fund_type: str = "", is_qdii: Optional[bool] = None
+    ) -> Dict[str, Any]:
         """获取筛选选项"""
         await self._ensure_initialized()
         await self._loader.load_all_funds()
         return self._filter_options.get_filter_options(fund_type, is_qdii)
 
     async def get_available_categories(
-        self, 
+        self,
         index_names: Optional[List[str]] = None,
         fund_types: Optional[List[str]] = None,
-        currency: Optional[str] = None
+        currency: Optional[str] = None,
     ) -> List[str]:
         """获取可用的份额类别"""
         await self._ensure_initialized()
         await self._loader.load_all_funds()
-        return self._filter_options.get_available_categories(index_names, fund_types, currency)
+        return self._filter_options.get_available_categories(
+            index_names, fund_types, currency
+        )
 
     async def get_available_currencies(
         self,
         index_names: Optional[List[str]] = None,
         fund_types: Optional[List[str]] = None,
-        category: Optional[str] = None
+        category: Optional[str] = None,
     ) -> List[str]:
         """获取可用的货币类型"""
         await self._ensure_initialized()
         await self._loader.load_all_funds()
-        return self._filter_options.get_available_currencies(index_names, fund_types, category)
+        return self._filter_options.get_available_currencies(
+            index_names, fund_types, category
+        )
 
     async def get_linked_filter_options(
         self,

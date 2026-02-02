@@ -9,8 +9,8 @@
         </div>
         <div class="nav-links">
           <!-- 世界遗产 -->
-          <div 
-            class="nav-category" 
+          <div
+            class="nav-category"
             :class="{ active: activeCategory === 'heritage' }"
             @mouseenter="activeCategory = 'heritage'"
             @mouseleave="activeCategory = ''"
@@ -59,11 +59,25 @@
                   </div>
                 </div>
               </div>
+              <div class="menu-section">
+                <h3>系统管理</h3>
+                <div class="menu-items">
+                  <div class="menu-item" @click="switchPage('heritage-manage')">
+                    <div class="menu-item-content">
+                      <el-icon><Setting /></el-icon>
+                      <div>
+                        <span class="item-title">遗产管理</span>
+                        <span class="item-desc">设置与数据导入</span>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              </div>
             </div>
           </div>
           <!-- 基金 -->
-          <div 
-            class="nav-category" 
+          <div
+            class="nav-category"
             :class="{ active: activeCategory === 'fund' }"
             @mouseenter="activeCategory = 'fund'"
             @mouseleave="activeCategory = ''"
@@ -157,12 +171,13 @@
 
 <script>
 import { ref, computed, markRaw } from 'vue'
-import { Star, Money, ArrowDown, List, Location, TrendCharts, Histogram, PieChart, Wallet, Film, VideoCamera } from '@element-plus/icons-vue'
+import { Star, Money, ArrowDown, List, Location, TrendCharts, Histogram, PieChart, Wallet, Film, VideoCamera, Setting } from '@element-plus/icons-vue'
 
 // 导入子页面组件
 import HeritageApp from './heritage/App.vue'
 import HeritageCountries from './heritage/components/CountryStats.vue'
 import HeritageVisitStats from './heritage/components/VisitStats.vue'
+import HeritageManage from './heritage/components/ManagePage.vue'
 import FundApp from './fund/App.vue'
 import FundHoldings from './fund/components/HoldingsPage.vue'
 import MovieList from './movie/MovieList.vue'
@@ -173,6 +188,7 @@ export default {
     HeritageApp,
     HeritageCountries,
     HeritageVisitStats,
+    HeritageManage,
     FundApp,
     FundHoldings,
     MovieList,
@@ -186,7 +202,8 @@ export default {
     PieChart,
     Wallet,
     Film,
-    VideoCamera
+    VideoCamera,
+    Setting
   },
   setup() {
     const currentPage = ref('heritage')
@@ -197,6 +214,7 @@ export default {
       'heritage': markRaw(HeritageApp),
       'heritage-countries': markRaw(HeritageCountries),
       'heritage-visit-stats': markRaw(HeritageVisitStats),
+      'heritage-manage': markRaw(HeritageManage),
       'fund-exchange': markRaw(FundApp),
       'fund-otc': markRaw(FundApp),
       'fund-holdings': markRaw(FundHoldings),
@@ -207,6 +225,7 @@ export default {
       'heritage': '世界遗产 - Life Tracker',
       'heritage-countries': '地区统计 - Life Tracker',
       'heritage-visit-stats': '到访统计 - Life Tracker',
+      'heritage-manage': '遗产管理 - Life Tracker',
       'fund-exchange': '场内基金 - Life Tracker',
       'fund-otc': '场外基金 - Life Tracker',
       'fund-holdings': '我的持有 - Life Tracker',
@@ -217,6 +236,7 @@ export default {
       'heritage': '/',
       'heritage-countries': '/heritage/country-stats',
       'heritage-visit-stats': '/heritage/visit-stats',
+      'heritage-manage': '/heritage/manage',
       'fund-exchange': '/fund/exchange',
       'fund-otc': '/fund/otc',
       'fund-holdings': '/fund/holdings',
@@ -230,7 +250,7 @@ export default {
     const switchPage = (pageId) => {
       activeCategory.value = ''
       currentPage.value = pageId
-      
+
       if (pageId === 'fund-exchange') {
         pageType.value = 'exchange'
       } else if (pageId === 'fund-otc') {
@@ -238,7 +258,7 @@ export default {
       } else {
         pageType.value = ''
       }
-      
+
       const path = pagePaths[pageId] || '/'
       const title = pageTitles[pageId] || '生活记录'
       window.history.pushState({ page: pageId }, '', path)
@@ -315,13 +335,26 @@ html, body {
   padding: 0 24px;
 }
 
+/* 过滤栏、表格等控件透明底色 */
+.filter-bar,
+.result-bar,
+.fund-table,
+.el-table,
+.pagination-bar,
+.settings-form,
+.manage-cards {
+  background: transparent !important;
+}
+
 .el-table {
   border-radius: 8px;
   overflow: hidden;
+  --el-table-bg-color: transparent;
+  --el-table-tr-bg-color: transparent;
 }
 
 .el-table th {
-  background: #f8f9fa !important;
+  background: rgba(248, 249, 250, 0.8) !important;
 }
 </style>
 
@@ -331,6 +364,9 @@ html, body {
   display: flex;
   flex-direction: column;
   background: var(--bg-color);
+  margin: 0;
+  padding: 0;
+  width: 100%;
 }
 
 /* 顶部导航 */
@@ -340,6 +376,9 @@ html, body {
   position: sticky;
   top: 0;
   z-index: 1000;
+  width: 100%;
+  margin: 0;
+  padding: 0;
 }
 
 .nav-container {

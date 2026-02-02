@@ -1,7 +1,6 @@
 """
 Test cases for heritage categories API endpoint
 """
-import pytest
 
 
 class TestGetCategories:
@@ -41,10 +40,14 @@ class TestGetCategories:
         """Test that categories are valid"""
         response = client.get("/heritage/categories")
         data = response.json()
-        
+
         valid_categories = ["C", "N", "M", "C/N"]  # Cultural, Natural, Mixed
         for cat_item in data["data"]:
-            cat_value = cat_item if isinstance(cat_item, str) else cat_item.get("category")
+            cat_value = (
+                cat_item if isinstance(cat_item, str) else cat_item.get("category")
+            )
             if cat_value:
                 # Some variation in category naming might exist
-                assert any(valid in cat_value for valid in valid_categories), f"Invalid category: {cat_value}"
+                assert any(
+                    valid in cat_value for valid in valid_categories
+                ), f"Invalid category: {cat_value}"

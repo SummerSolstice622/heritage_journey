@@ -16,16 +16,22 @@
         <!-- 过滤控件 -->
         <div class="filter-bar">
           <div class="filter-row">
-            <el-select v-model="filters.year" @change="fetchRecords" placeholder="观看年份" clearable style="width: 130px">
+            <el-select v-model="filters.year" @change="onYearChange" placeholder="观看年份" clearable style="width: 130px">
               <el-option v-for="year in years" :key="year" :label="String(year)" :value="year" />
             </el-select>
-            <el-select v-model="filters.month" @change="fetchRecords" placeholder="观看月份" clearable style="width: 110px">
-              <el-option v-for="m in monthOptions" :key="m.value" :label="m.label" :value="m.value" />
+            <el-select v-model="filters.month" @change="onMonthChange" placeholder="观看月份" clearable style="width: 110px">
+              <el-option
+                v-for="m in monthOptions"
+                :key="m.value"
+                :label="m.label"
+                :value="m.value"
+                :disabled="months.length > 0 && !months.includes(m.value)"
+              />
             </el-select>
-            <el-select v-model="filters.decade" @change="fetchRecords" placeholder="出品年代" clearable style="width: 130px">
+            <el-select v-model="filters.decade" @change="onDecadeChange" placeholder="出品年代" clearable style="width: 130px">
               <el-option v-for="d in decades" :key="d" :label="d" :value="d" />
             </el-select>
-            <el-select v-model="filters.vote_count_min" @change="fetchRecords" placeholder="评分人数" clearable style="width: 130px">
+            <el-select v-model="filters.vote_count_min" @change="onVoteCountChange" placeholder="评分人数" clearable style="width: 130px">
               <el-option v-for="v in voteCountOptions" :key="v.value" :label="v.label" :value="v.value" />
             </el-select>
             <el-input v-model="filters.search" @input="onSearch" placeholder="搜索电影名" clearable style="width: 160px">
@@ -33,7 +39,7 @@
                 <el-icon><Search /></el-icon>
               </template>
             </el-input>
-            <el-select v-model="filters.sort_by" @change="fetchRecords" placeholder="排序" style="width: 140px">
+            <el-select v-model="filters.sort_by" @change="onSortChange" placeholder="排序" style="width: 150px">
               <el-option v-for="s in sortOptions" :key="s.value" :label="s.label" :value="s.value" />
             </el-select>
             <div class="rating-filter">
@@ -45,8 +51,8 @@
                 :max="10"
                 :step="0.5"
                 :marks="ratingMarks"
-                :tooltip-formatter="(val) => val + '分'"
-                @input="onRatingChange"
+                :format-tooltip="(val) => val + '分'"
+                @change="onRatingChange"
                 style="width: 200px"
               />
               <el-button
@@ -59,6 +65,9 @@
                 重置
               </el-button>
             </div>
+            <el-button type="primary" plain @click="resetFilters" size="default">
+              <el-icon><Refresh /></el-icon>
+            </el-button>
           </div>
         </div>
 
@@ -103,18 +112,20 @@
 
 <script>
 import { ref, reactive, onMounted, watch } from 'vue'
-import { Search } from '@element-plus/icons-vue'
+import { Search, Refresh } from '@element-plus/icons-vue'
 import MovieCard from './components/MovieCard.vue'
 import HeaderCard from '../components/HeaderCard.vue'
 import { movieAPI } from '../api.js'
 
 export default {
   name: 'MovieList',
-  components: { MovieCard, HeaderCard, Search },
+  components: { MovieCard, HeaderCard, Search, Refresh },
   setup() {
     const loading = ref(false)
     const records = ref([])
     const years = ref([])
+    const months = ref([])
+    const decades = ref([])
     const stats = ref({ total: 0 })
     const currentPage = ref(1)
     const pagination = reactive({
@@ -132,7 +143,8 @@ export default {
       rating_max: null,
       vote_count_min: null,
       search: '',
-      sort_by: 'watched_date'
+      sort_by: 'watched_date_desc',
+      sort_order: 'desc'
     })
 
     const ratingRange = ref([0, 10])
@@ -143,32 +155,103 @@ export default {
       10: '10'
     }
 
-    const decades = [
-      '1920s', '1930s', '1940s', '1950s', '1960s',
-      '1970s', '1980s', '1990s', '2000s', '2010s', '2020s'
-    ]
-
     const voteCountOptions = [
       { value: 100, label: '100+人' },
       { value: 500, label: '500+人' },
       { value: 1000, label: '1000+人' },
       { value: 5000, label: '5000+人' },
-      { value: 10000, label: '1万+人' },
-      { value: 50000, label: '5万+人' },
-      { value: 100000, label: '10万+人' }
+      { value: 10000, label: '1万+人' }
     ]
 
     const sortOptions = [
-      { value: 'watched_date', label: '观看日期' },
-      { value: 'release_date', label: '出品年份' },
-      { value: 'vote_average', label: '评分' },
-      { value: 'vote_count', label: '评分人数' }
+      { value: 'watched_date_desc', label: '观看日期 ↓' },
+      { value: 'watched_date_asc', label: '观看日期 ↑' },
+      { value: 'release_date_desc', label: '出品年份 ↓' },
+      { value: 'release_date_asc', label: '出品年份 ↑' },
+      { value: 'vote_average_desc', label: '评分 ↓' },
+      { value: 'vote_average_asc', label: '评分 ↑' },
+      { value: 'vote_count_desc', label: '评分人数 ↓' },
+      { value: 'vote_count_asc', label: '评分人数 ↑' }
     ]
+
+    // 构建联动参数
+    const buildFilterParams = () => {
+      const params = {}
+      if (filters.year) params.year = filters.year
+      if (filters.month) params.month = filters.month
+      if (filters.decade) params.decade = filters.decade
+      if (filters.rating_min !== null) params.rating_min = filters.rating_min
+      if (filters.rating_max !== null) params.rating_max = filters.rating_max
+      if (filters.vote_count_min !== null) params.vote_count_min = filters.vote_count_min
+      if (filters.search) params.search = filters.search
+      return params
+    }
+
+    // 获取联动筛选项
+    const fetchFilterOptions = async (trigger = '') => {
+      const params = buildFilterParams()
+
+      // 根据触发源，排除自身参数
+      const yearsParams = { ...params }
+      const monthsParams = { ...params }
+      const decadesParams = { ...params }
+
+      delete yearsParams.year
+      delete monthsParams.month
+      delete decadesParams.decade
+
+      try {
+        const [yearsRes, monthsRes, decadesRes] = await Promise.all([
+          movieAPI.getYears(yearsParams),
+          movieAPI.getMonths(monthsParams),
+          movieAPI.getDecades(decadesParams)
+        ])
+
+        if (yearsRes.data.success) {
+          years.value = yearsRes.data.data.filter(y => y)
+        }
+        if (monthsRes.data.success) {
+          months.value = monthsRes.data.data.filter(m => m)
+        }
+        if (decadesRes.data.success) {
+          decades.value = decadesRes.data.data.filter(d => d)
+        }
+      } catch (error) {
+        console.error('获取筛选选项失败:', error)
+      }
+    }
+
+    // 下拉框改变事件
+    const onYearChange = () => {
+      currentPage.value = 1
+      fetchFilterOptions('year')
+      fetchRecords()
+    }
+
+    const onMonthChange = () => {
+      currentPage.value = 1
+      fetchFilterOptions('month')
+      fetchRecords()
+    }
+
+    const onDecadeChange = () => {
+      currentPage.value = 1
+      fetchFilterOptions('decade')
+      fetchRecords()
+    }
+
+    const onVoteCountChange = () => {
+      currentPage.value = 1
+      fetchFilterOptions('vote_count')
+      fetchRecords()
+    }
 
     let searchTimer = null
     const onSearch = () => {
       if (searchTimer) clearTimeout(searchTimer)
       searchTimer = setTimeout(() => {
+        currentPage.value = 1
+        fetchFilterOptions('search')
         fetchRecords()
       }, 300)
     }
@@ -176,6 +259,8 @@ export default {
     const onRatingChange = () => {
       filters.rating_min = ratingRange.value[0]
       filters.rating_max = ratingRange.value[1]
+      currentPage.value = 1
+      fetchFilterOptions('rating')
       fetchRecords()
     }
 
@@ -183,6 +268,30 @@ export default {
       ratingRange.value = [0, 10]
       filters.rating_min = null
       filters.rating_max = null
+      currentPage.value = 1
+      fetchFilterOptions('rating')
+      fetchRecords()
+    }
+
+    const resetFilters = () => {
+      // 重置所有筛选条件
+      filters.year = ''
+      filters.month = ''
+      filters.decade = ''
+      filters.rating_min = null
+      filters.rating_max = null
+      filters.vote_count_min = null
+      filters.search = ''
+      filters.sort_by = 'watched_date_desc'
+      filters.sort_order = 'desc'
+      ratingRange.value = [0, 10]
+      currentPage.value = 1
+      fetchFilterOptions()
+      fetchRecords()
+    }
+
+    const onSortChange = () => {
+      currentPage.value = 1
       fetchRecords()
     }
 
@@ -201,17 +310,6 @@ export default {
       { value: '12', label: '12月' }
     ]
 
-    const fetchYears = async () => {
-      try {
-        const res = await movieAPI.getYears()
-        if (res.data.success) {
-          years.value = res.data.data.filter(y => y)
-        }
-      } catch (error) {
-        console.error('获取年份失败:', error)
-      }
-    }
-
     const fetchStats = async () => {
       try {
         const res = await movieAPI.getStats()
@@ -226,6 +324,17 @@ export default {
     const fetchRecords = async () => {
       loading.value = true
       try {
+        // 解析排序选项，格式为 sort_by_order
+        let sortBy = filters.sort_by
+        let sortOrder = filters.sort_order
+        if (filters.sort_by.includes('_asc')) {
+          sortBy = filters.sort_by.replace('_asc', '')
+          sortOrder = 'asc'
+        } else if (filters.sort_by.includes('_desc')) {
+          sortBy = filters.sort_by.replace('_desc', '')
+          sortOrder = 'desc'
+        }
+
         const params = {
           page: currentPage.value,
           limit: pagination.limit,
@@ -236,7 +345,8 @@ export default {
           rating_max: filters.rating_max || undefined,
           vote_count_min: filters.vote_count_min || undefined,
           search: filters.search || undefined,
-          sort_by: filters.sort_by
+          sort_by: sortBy,
+          sort_order: sortOrder
         }
         const res = await movieAPI.getRecords(params)
         if (res.data.success) {
@@ -251,7 +361,7 @@ export default {
     }
 
     onMounted(() => {
-      fetchYears()
+      fetchFilterOptions()
       fetchStats()
       fetchRecords()
     })
@@ -260,19 +370,26 @@ export default {
       loading,
       records,
       years,
+      months,
+      decades,
       stats,
       currentPage,
       pagination,
       filters,
       monthOptions,
-      decades,
       voteCountOptions,
       sortOptions,
       ratingRange,
       ratingMarks,
+      onYearChange,
+      onMonthChange,
+      onDecadeChange,
+      onVoteCountChange,
+      onSortChange,
       onSearch,
       onRatingChange,
       clearRatingFilter,
+      resetFilters,
       fetchRecords
     }
   }
@@ -291,10 +408,9 @@ export default {
 }
 
 .container {
-  background: white;
-  border-radius: 12px;
-  padding: 24px;
-  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.1);
+  background: transparent;
+  padding: 0;
+  max-width: 100%;
 }
 
 .filter-bar {
@@ -305,6 +421,7 @@ export default {
   display: flex;
   gap: 12px;
   align-items: center;
+  flex-wrap: wrap;
 }
 
 .rating-filter {
@@ -360,16 +477,34 @@ export default {
   margin-top: 24px;
 }
 
-/* 网格布局 - 与遗产列表一致 */
+/* 网格布局 - 固定 3 列 */
 .grid {
-  display: flex;
-  flex-wrap: wrap;
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
   gap: 20px;
 }
 
-/* 电影卡片在flex容器中的样式 */
-.grid > :deep(.movie-card) {
-  flex: 1 1 320px;
-  min-width: 320px;
+/* 响应式适配 */
+@media (max-width: 1200px) {
+  .grid {
+    grid-template-columns: repeat(2, 1fr);
+  }
+}
+
+@media (max-width: 768px) {
+  .grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+/* 电影卡片统一高度 */
+.grid > :deep(.movie-card-wrapper) {
+  display: flex;
+}
+
+.grid > :deep(.movie-card-wrapper .movie-card) {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
 }
 </style>

@@ -1,0 +1,18 @@
+[flake8]
+# 设置最大行长为88个字符，与Black保持一致
+max-line-length = 88
+
+# 忽略的错误代码
+# E203: whitespace before ':'（与Black冲突）
+# W503: line break before binary operator（与Black冲突）
+# W504: line break after binary operator（与Black冲突）
+# E501: line too long（长行有时难以避免，特别是在测试中，可用noqa处理）
+# C901: function is too complex（复杂测试函数难以简化）
+# E402: module level import not at top of file（某些地方需要在初始化后导入）
+ignore = E203, W503, W504, E501, C901, E402
+
+# 排除目录
+exclude = .git,__pycache__,.venv,venv,build,dist,.eggs,.pytest_cache,.pre-commit-config.yaml
+
+# 最大复杂度
+max-complexity = 15

@@ -1,13 +1,15 @@
 """
 电影模型
 """
-from datetime import datetime
+
 from typing import Optional
+
 from pydantic import BaseModel, Field
 
 
 class Movie(BaseModel):
     """电影模型"""
+
     tmdb_id: int = Field(..., description="TMDB 电影 ID")
     title: str = Field(..., description="电影标题")
     original_title: Optional[str] = Field(None, description="原标题")

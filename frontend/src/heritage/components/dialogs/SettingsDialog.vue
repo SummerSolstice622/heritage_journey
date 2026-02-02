@@ -10,12 +10,12 @@
           <el-option :value="60" label="60 个" />
         </el-select>
       </el-form-item>
-      
+
       <el-form-item label="简介显示行数">
-        <el-slider 
-          v-model="settings.descriptionLines" 
-          :min="2" 
-          :max="6" 
+        <el-slider
+          v-model="settings.descriptionLines"
+          :min="2"
+          :max="6"
           :step="1"
           show-stops
           :marks="lineMarks"
@@ -25,8 +25,8 @@
       <el-form-item label="预览">
         <div class="preview-card">
           <div class="preview-title">示例遗产名称</div>
-          <div 
-            class="preview-description" 
+          <div
+            class="preview-description"
             :style="{ '-webkit-line-clamp': settings.descriptionLines }"
           >
             这是一段示例简介文字，用于展示不同行数设置下的显示效果。世界遗产是联合国教科文组织认定的具有突出普遍价值的文化和自然遗产，包括文化遗产、自然遗产和混合遗产三种类型。
@@ -61,7 +61,7 @@ export default {
   emits: ['update:modelValue', 'settings-change'],
   setup(props, { emit }) {
     const visible = ref(false)
-    
+
     // 从 localStorage 加载设置
     const loadSettings = () => {
       try {

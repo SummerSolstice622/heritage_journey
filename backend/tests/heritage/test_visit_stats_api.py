@@ -1,7 +1,7 @@
 """
 Test cases for heritage visit-stats-by-year API endpoint
 """
-import pytest
+
 from datetime import date
 
 
@@ -42,7 +42,11 @@ class TestGetVisitStatsByYear:
 
         for year_stat in data["data"]:
             # Convert year to int for comparison
-            year = int(year_stat["year"]) if isinstance(year_stat["year"], str) else year_stat["year"]
+            year = (
+                int(year_stat["year"])
+                if isinstance(year_stat["year"], str)
+                else year_stat["year"]
+            )
 
             # Verify non-negative values
             assert year >= 1900
@@ -62,14 +66,18 @@ class TestGetVisitStatsByYear:
         response = client.get("/heritage/visit-stats-by-year")
         data = response.json()
 
-        years = [int(c["year"]) if isinstance(c["year"], str) else c["year"] for c in data["data"]]
+        years = [
+            int(c["year"]) if isinstance(c["year"], str) else c["year"]
+            for c in data["data"]
+        ]
 
         # Data should be sorted (either ascending or descending is acceptable)
         is_ascending = years == sorted(years)
         is_descending = years == sorted(years, reverse=True)
 
-        assert is_ascending or is_descending, \
-            "Years should be sorted (either ascending or descending)"
+        assert (
+            is_ascending or is_descending
+        ), "Years should be sorted (either ascending or descending)"
 
     def test_visit_stats_total_equals_sum_of_categories(self, client):
         """Test that total equals sum of cultural + natural + mixed"""
@@ -78,12 +86,11 @@ class TestGetVisitStatsByYear:
 
         for year_stat in data["data"]:
             expected_total = (
-                year_stat["cultural"] +
-                year_stat["natural"] +
-                year_stat["mixed"]
+                year_stat["cultural"] + year_stat["natural"] + year_stat["mixed"]
             )
-            assert year_stat["total"] == expected_total, \
-                f"Total ({year_stat['total']}) should equal sum of categories ({expected_total})"
+            assert (
+                year_stat["total"] == expected_total
+            ), f"Total ({year_stat['total']}) should equal sum of categories ({expected_total})"
 
     def test_visit_stats_cumulative_increases(self, client):
         """Test that cumulative values are non-decreasing over years"""
@@ -91,21 +98,28 @@ class TestGetVisitStatsByYear:
         data = response.json()
 
         # Sort by year ascending for this check
-        sorted_data = sorted(data["data"], key=lambda x: int(x["year"]) if isinstance(x["year"], str) else x["year"])
+        sorted_data = sorted(
+            data["data"],
+            key=lambda x: int(x["year"]) if isinstance(x["year"], str) else x["year"],
+        )
 
         for i in range(1, len(sorted_data)):
             prev = sorted_data[i - 1]
             curr = sorted_data[i]
 
             # Cumulative should be >= previous year
-            assert curr["cumulative_total"] >= prev["cumulative_total"], \
-                "Cumulative total should not decrease"
-            assert curr["cumulative_cultural"] >= prev["cumulative_cultural"], \
-                "Cumulative cultural should not decrease"
-            assert curr["cumulative_natural"] >= prev["cumulative_natural"], \
-                "Cumulative natural should not decrease"
-            assert curr["cumulative_mixed"] >= prev["cumulative_mixed"], \
-                "Cumulative mixed should not decrease"
+            assert (
+                curr["cumulative_total"] >= prev["cumulative_total"]
+            ), "Cumulative total should not decrease"
+            assert (
+                curr["cumulative_cultural"] >= prev["cumulative_cultural"]
+            ), "Cumulative cultural should not decrease"
+            assert (
+                curr["cumulative_natural"] >= prev["cumulative_natural"]
+            ), "Cumulative natural should not decrease"
+            assert (
+                curr["cumulative_mixed"] >= prev["cumulative_mixed"]
+            ), "Cumulative mixed should not decrease"
 
 
 class TestVisitStatsIntegration:
@@ -126,7 +140,9 @@ class TestVisitStatsIntegration:
 
             # They should match (allow for some data inconsistency in test environment)
             # Just log the comparison for now
-            print(f"Final cumulative: {final_cumulative}, visited total: {visited_total}")
+            print(
+                f"Final cumulative: {final_cumulative}, visited total: {visited_total}"
+            )
             # The test passes if both values are non-negative
             assert final_cumulative >= 0
             assert visited_total >= 0
@@ -140,7 +156,12 @@ class TestVisitStatsIntegration:
 
         for year_stat in data["data"]:
             # Convert year to int
-            year = int(year_stat["year"]) if isinstance(year_stat["year"], str) else year_stat["year"]
+            year = (
+                int(year_stat["year"])
+                if isinstance(year_stat["year"], str)
+                else year_stat["year"]
+            )
             # Years should be between 1978 (first heritage site) and current year + 2
-            assert 1978 <= year <= current_year + 2, \
-                f"Year {year} should be between 1978 and {current_year + 2}"
+            assert (
+                1978 <= year <= current_year + 2
+            ), f"Year {year} should be between 1978 and {current_year + 2}"

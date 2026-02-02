@@ -2,6 +2,7 @@
 基金数据构建器
 将 API 返回的原始数据转换为 Fund 对象
 """
+
 import json
 import re
 from datetime import datetime
@@ -46,7 +47,9 @@ class FundBasicBuilder:
         type_lower = self.fund.type_.lower()
 
         # 1. 是否 QDII - 检查 name 和 type_ 字段
-        self.fund.is_qdii = "qdii" in type_lower or "qdii" in name_lower or "海外" in type_lower
+        self.fund.is_qdii = (
+            "qdii" in type_lower or "qdii" in name_lower or "海外" in type_lower
+        )
 
         # 2. 基金类型（场内/场外/LOF/其他）
         if "联接" in name or "link" in name_lower:
@@ -77,7 +80,11 @@ class FundBasicBuilder:
         else:
             # 使用26字母循环匹配，按优先级排序（常见的份额类别优先）
             # 优先级：A/C最常见，其次是B/D/E/F/H/I/Y/R等
-            share_class_priority = list("ACDBEFIHRYWX") + [chr(i) for i in range(ord('A'), ord('Z')+1) if chr(i) not in "ACDBEFIHRYWX"]
+            share_class_priority = list("ACDBEFIHRYWX") + [
+                chr(i)
+                for i in range(ord("A"), ord("Z") + 1)
+                if chr(i) not in "ACDBEFIHRYWX"
+            ]
             found_class = None
             for letter in share_class_priority:
                 if self._has_share_class(name, letter):
@@ -93,10 +100,10 @@ class FundBasicBuilder:
 
         # 6. 跟踪指数（从配置文件匹配）
         self.fund.index_name = detect_index_name(name)
-        
+
         # 7. 是否联接基金
         self.fund.is_feeder = "联接" in name or "link" in name_lower
-    
+
     def _has_share_class(self, name: str, class_letter: str) -> bool:
         """
         判断基金名称是否包含特定的份额类别
@@ -108,13 +115,14 @@ class FundBasicBuilder:
         - 数字后缀（如"A1"、"C2"）
         """
         import re
+
         # 匹配以下模式：
         # 1. 名称以该字母结尾
         # 2. (A) 或 （A）格式
         # 3. A类 格式
         # 4. A人民币、A美元 格式（字母紧跟货币）
         # 5. A1、A2 等数字后缀格式
-        pattern = rf'(?:^|[^A-Za-z]){class_letter}(?:$|[人美]|类|\)|）|\d)'
+        pattern = rf"(?:^|[^A-Za-z]){class_letter}(?:$|[人美]|类|\)|）|\d)"
         return bool(re.search(pattern, name))
 
     def build(self) -> Fund:
@@ -168,10 +176,10 @@ class FundDetailBuilder:
 
         # 4. 提取收益率 (syl_1y=近1月, syl_3y=近3月, syl_6y=近6月, syl_1n=近1年)
         return_patterns = [
-            ('syl_1n', 'return_1y'),   # 近1年
-            ('syl_6y', 'return_6m'),   # 近6月
-            ('syl_3y', 'return_3m'),   # 近3月
-            ('syl_1y', 'return_1m'),   # 近1月
+            ("syl_1n", "return_1y"),  # 近1年
+            ("syl_6y", "return_6m"),  # 近6月
+            ("syl_3y", "return_3m"),  # 近3月
+            ("syl_1y", "return_1m"),  # 近1月
         ]
 
         for pattern, attr in return_patterns:
@@ -184,26 +192,26 @@ class FundDetailBuilder:
 
         # 5. 提取成立时间 - 优先从净值数据获取（最早净值为1.0的日期）
         # 6. 提取最新净值
-        nav_match = re.search(r'Data_netWorthTrend\s*=\s*(\[.*?\]);', text, re.DOTALL)
+        nav_match = re.search(r"Data_netWorthTrend\s*=\s*(\[.*?\]);", text, re.DOTALL)
         if nav_match:
             try:
                 nav_data = json.loads(nav_match.group(1))
                 if nav_data:
                     # 获取最新净值
                     latest = nav_data[-1]
-                    self.fund.last_nav = latest.get('y')
+                    self.fund.last_nav = latest.get("y")
                     self.fund.last_nav_date = datetime.fromtimestamp(
-                        latest['x'] / 1000
-                    ).strftime('%Y-%m-%d')
-                    
+                        latest["x"] / 1000
+                    ).strftime("%Y-%m-%d")
+
                     # 获取成立时间：最早的一条净值数据（通常净值为1.0）
                     first = nav_data[0]
                     self.fund.establish_date = datetime.fromtimestamp(
-                        first['x'] / 1000
-                    ).strftime('%Y-%m-%d')
+                        first["x"] / 1000
+                    ).strftime("%Y-%m-%d")
             except (json.JSONDecodeError, KeyError, IndexError, TypeError):
                 pass
-        
+
         # 如果没有从净值获取到成立时间，尝试从 fS_date 获取
         if not self.fund.establish_date:
             date_match = re.search(r'fS_date\s*=\s*"([^"]+)"', text)
@@ -249,14 +257,14 @@ class NetWorthBuilder:
             NetWorth 对象
         """
         date_str = ""
-        if 'x' in item:
-            date_str = datetime.fromtimestamp(item['x'] / 1000).strftime('%Y-%m-%d')
+        if "x" in item:
+            date_str = datetime.fromtimestamp(item["x"] / 1000).strftime("%Y-%m-%d")
 
         return NetWorth(
             date=date_str,
-            nav=item.get('y', 0.0),
-            equity_return=item.get('equityReturn', 0.0),
-            unit_money=item.get('unitMoney', 0.0)
+            nav=item.get("y", 0.0),
+            equity_return=item.get("equityReturn", 0.0),
+            unit_money=item.get("unitMoney", 0.0),
         )
 
     @staticmethod

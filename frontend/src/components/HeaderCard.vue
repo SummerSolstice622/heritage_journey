@@ -28,11 +28,11 @@ export default {
 
 <style scoped>
 .header-card {
-  background: white;
-  border-radius: 16px;
-  box-shadow: 0 4px 20px rgba(0, 0, 0, 0.08);
-  padding: 24px 32px;
-  margin-bottom: 24px;
+  background: transparent;
+  padding: 0 0 16px 0;
+  margin-bottom: 16px;
+  width: 100%;
+  max-width: none;
 }
 
 .header-content {

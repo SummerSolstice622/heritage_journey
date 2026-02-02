@@ -135,7 +135,7 @@ export const fundAPI = {
       params: { start_date: startDate, end_date: endDate }
     })
   },
-  
+
   // 批量获取时间段收益率
   getBatchPeriodReturn(fundCodes, startDate, endDate) {
     return api.get('/fund/period-return-batch', {
@@ -146,14 +146,14 @@ export const fundAPI = {
       }
     })
   },
-  
+
   // 获取年度收益率
   getYearReturn(fundCode, year) {
     return api.get(`/fund/year-return/${fundCode}`, {
       params: { year }
     })
   },
-  
+
   // 获取月度收益率
   getMonthReturn(fundCode, year, month) {
     return api.get(`/fund/month-return/${fundCode}`, {
@@ -169,9 +169,19 @@ export const movieAPI = {
     return api.get('/movie/records', { params })
   },
 
-  // 获取所有观影年份
-  getYears() {
-    return api.get('/movie/years')
+  // 获取所有观影年份（支持联动筛选）
+  getYears(params = {}) {
+    return api.get('/movie/years', { params })
+  },
+
+  // 获取所有观影月份（支持联动筛选）
+  getMonths(params = {}) {
+    return api.get('/movie/months', { params })
+  },
+
+  // 获取所有出品年代（支持联动筛选）
+  getDecades(params = {}) {
+    return api.get('/movie/decades', { params })
   },
 
   // 获取观影统计

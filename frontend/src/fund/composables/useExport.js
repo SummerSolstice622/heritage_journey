@@ -7,7 +7,7 @@ export function useExport() {
   const exportFunds = async (filters, funds = null) => {
     try {
       let fundsData = funds
-      
+
       // 如果没有传入基金数据，从后端获取
       if (!fundsData) {
         const params = new URLSearchParams()
@@ -23,14 +23,14 @@ export function useExport() {
         if (filters.search) params.append('search', filters.search)
         params.append('page', '1')
         params.append('limit', '10000')
-        
+
         const response = await api.get(`${API_BASE}/funds?${params}`)
         fundsData = response.data.data
       }
 
       // 构建表头
       const headers = ['基金代码', '基金名称', '基金类型', '跟踪指数', '类别', '份额货币', '成立时间', '最新净值', '更新日期', '近1年', '近6月', '近3月', '近1月']
-      
+
       // 如果有自定义时间段收益，添加该列
       if (filters.periodReturnLabel) {
         headers.push(filters.periodReturnLabel)
@@ -54,20 +54,20 @@ export function useExport() {
           formatReturn(returns['3m']),
           formatReturn(returns['1m']),
         ]
-        
+
         // 添加自定义时间段收益
         if (filters.periodReturnLabel && filters.periodReturnData) {
           const periodReturn = filters.periodReturnData[fund.code]
           row.push(periodReturn !== undefined ? formatReturn(periodReturn) : '-')
         }
-        
+
         return row
       })
 
       // 创建工作簿
       const wb = XLSX.utils.book_new()
       const ws = XLSX.utils.aoa_to_sheet([headers, ...rows])
-      
+
       // 设置列宽
       ws['!cols'] = [
         { wch: 12 }, // 基金代码
@@ -87,9 +87,9 @@ export function useExport() {
       if (filters.periodReturnLabel) {
         ws['!cols'].push({ wch: 15 })
       }
-      
+
       XLSX.utils.book_append_sheet(wb, ws, '基金列表')
-      
+
       // 生成文件名
       const parts = []
       if (filters.indexNames && filters.indexNames.length > 0) {
@@ -99,7 +99,7 @@ export function useExport() {
       if (filters.category) parts.push(filters.category + '类')
       if (filters.currency) parts.push(filters.currency)
       const filename = parts.length > 0 ? `基金列表_${parts.join('_')}.xlsx` : 'fund_list.xlsx'
-      
+
       // 导出文件
       XLSX.writeFile(wb, filename)
     } catch (err) {

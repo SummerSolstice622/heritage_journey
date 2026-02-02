@@ -1,16 +1,18 @@
 """
 TMDB API 客户端
 """
+
 import os
 import sys
-from typing import Dict, Any, List, Optional
-from datetime import datetime
+from typing import Any, Dict, List, Optional
 
 import httpx
 
 # 添加 backend 路径
-sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-from dotenv import load_dotenv
+sys.path.insert(
+    0, os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+)  # noqa: E402
+from dotenv import load_dotenv  # noqa: E402
 
 load_dotenv()
 
@@ -38,11 +40,15 @@ class TMDBClient:
 
     async def _get(self, url: str, params: Dict[str, Any] = None) -> Dict[str, Any]:
         """GET 请求"""
-        response = await self.client.get(url, headers=self._get_headers(), params=params)
+        response = await self.client.get(
+            url, headers=self._get_headers(), params=params
+        )
         response.raise_for_status()
         return response.json()
 
-    async def get_movie_detail(self, movie_id: int, language: str = "zh-CN") -> Dict[str, Any]:
+    async def get_movie_detail(
+        self, movie_id: int, language: str = "zh-CN"
+    ) -> Dict[str, Any]:
         """获取电影详情"""
         url = f"{self.BASE_URL}/movie/{movie_id}"
         params = {"language": language}
@@ -101,6 +107,124 @@ class TMDBClient:
         params = {"language": language, "page": page, "region": region}
         data = await self._get(url, params)
         return data.get("results", [])
+
+    async def get_movie_credits(
+        self, movie_id: int, language: str = "zh-CN"
+    ) -> Dict[str, Any]:
+        """
+        获取电影演职人员信息（导演、主演等）
+
+        Returns:
+            {
+                "cast": [{"name": "演员名", "character": "角色名", ...}],
+                "crew": [{"name": "导演名", "job": "Director", ...}]
+            }
+        """
+        url = f"{self.BASE_URL}/movie/{movie_id}/credits"
+        params = {"language": language}
+        return await self._get(url, params)
+
+    async def get_movie_directors(
+        self, movie_id: int, language: str = "zh-CN"
+    ) -> List[Dict[str, Any]]:
+        """
+        获取电影导演列表
+
+        Returns:
+            [{"name": "导演名", "id": xxx, ...}]
+        """
+        credits = await self.get_movie_credits(movie_id, language)
+        directors = [
+            person
+            for person in credits.get("crew", [])
+            if person.get("job") == "Director"
+        ]
+        return directors
+
+    async def get_movie_cast(
+        self, movie_id: int, language: str = "zh-CN", limit: int = 10
+    ) -> List[Dict[str, Any]]:
+        """
+        获取电影主演列表
+
+        Args:
+            limit: 返回的演员数量，默认前 10 位
+
+        Returns:
+            [{"name": "演员名", "character": "角色名", "profile_path": "xxx", ...}]
+        """
+        credits = await self.get_movie_credits(movie_id, language)
+        cast = credits.get("cast", [])[:limit]
+        return cast
+
+    async def get_movie_awards(self, movie_id: int) -> Dict[str, Any]:
+        """
+        获取电影奖项信息
+
+        注意: TMDB 没有直接的奖项 API，但可以通过 external_ids 获取 IMDB ID，
+        然后使用第三方服务查询奖项。这里返回基本信息。
+
+        Returns:
+            {"imdb_id": "ttxxxxxxx", "note": "TMDB 不直接提供奖项信息"}
+        """
+        url = f"{self.BASE_URL}/movie/{movie_id}/external_ids"
+        data = await self._get(url)
+        return {
+            "imdb_id": data.get("imdb_id"),
+            "note": "TMDB 不直接提供奖项信息，可通过 IMDB ID 在其他服务查询",
+        }
+
+    async def get_movie_keywords(self, movie_id: int) -> List[Dict[str, Any]]:
+        """
+        获取电影关键词标签
+
+        Returns:
+            [{"id": xxx, "name": "关键词"}, ...]
+        """
+        url = f"{self.BASE_URL}/movie/{movie_id}/keywords"
+        data = await self._get(url)
+        return data.get("keywords", [])
+
+    async def get_movie_videos(
+        self, movie_id: int, language: str = "zh-CN"
+    ) -> List[Dict[str, Any]]:
+        """
+        获取电影视频（预告片等）
+
+        Returns:
+            [{"key": "youtube_id", "name": "预告片", "type": "Trailer", ...}]
+        """
+        url = f"{self.BASE_URL}/movie/{movie_id}/videos"
+        params = {"language": language}
+        data = await self._get(url, params)
+        return data.get("results", [])
+
+    async def get_movie_images(self, movie_id: int) -> Dict[str, List]:
+        """
+        获取电影图片（海报、剧照等）
+
+        Returns:
+            {"backdrops": [...], "posters": [...], "logos": [...]}
+        """
+        url = f"{self.BASE_URL}/movie/{movie_id}/images"
+        return await self._get(url)
+
+    async def get_movie_full_info(
+        self, movie_id: int, language: str = "zh-CN"
+    ) -> Dict[str, Any]:
+        """
+        获取电影完整信息（包含基本信息、演职人员、关键词等）
+        使用 append_to_response 一次请求获取多个信息
+
+        Returns:
+            完整的电影信息，包含 credits, keywords, videos 等
+        """
+        url = f"{self.BASE_URL}/movie/{movie_id}"
+        params = {
+            "language": language,
+            "append_to_response": "credits,keywords,videos,external_ids",
+        }
+        return await self._get(url, params)
 
     async def get_movie_recommendations(
         self, movie_id: int, language: str = "zh-CN"

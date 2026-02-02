@@ -2,6 +2,7 @@
 Fund 模块缓存层
 封装基金数据的缓存逻辑，包括内存缓存和索引管理
 """
+
 from datetime import datetime, timedelta
 from typing import Dict, List, Optional, Set
 
@@ -12,7 +13,7 @@ from .models import Fund
 class FundCache:
     """
     基金缓存管理器
-    
+
     职责：
     - 缓存 Fund 对象列表
     - 维护多维度索引（按指数、类型、货币等）
@@ -23,22 +24,22 @@ class FundCache:
     def __init__(self, ttl_hours: int = 1):
         """
         初始化缓存
-        
+
         Args:
             ttl_hours: 缓存过期时间（小时）
         """
         # 主缓存：Fund 对象列表
         self._funds: List[Fund] = []
-        
+
         # 索引缓存：code -> Fund
         self._funds_by_code: Dict[str, Fund] = {}
-        
+
         # 多维度索引
-        self._funds_by_index: Dict[str, Set[str]] = {}   # index_code -> set of codes
-        self._funds_by_type: Dict[str, Set[str]] = {}     # fund_type -> set of codes
-        self._funds_by_currency: Dict[str, Set[str]] = {} # currency -> set of codes
-        self._funds_by_category: Dict[str, Set[str]] = {} # category -> set of codes
-        
+        self._funds_by_index: Dict[str, Set[str]] = {}  # index_code -> set of codes
+        self._funds_by_type: Dict[str, Set[str]] = {}  # fund_type -> set of codes
+        self._funds_by_currency: Dict[str, Set[str]] = {}  # currency -> set of codes
+        self._funds_by_category: Dict[str, Set[str]] = {}  # category -> set of codes
+
         # 缓存元信息
         self._cache_time: Optional[datetime] = None
         self._cache_ttl = timedelta(hours=ttl_hours)
@@ -52,10 +53,10 @@ class FundCache:
     def refresh(self, funds: List[Fund]) -> int:
         """
         刷新缓存（全量替换）
-        
+
         Args:
             funds: Fund 对象列表
-            
+
         Returns:
             缓存的基金数量
         """
@@ -66,11 +67,11 @@ class FundCache:
         self._funds_by_type = {}
         self._funds_by_currency = {}
         self._funds_by_category = {}
-        
+
         # 重建缓存和索引
         for fund in funds:
             self._add_fund(fund)
-        
+
         self._cache_time = datetime.now()
         return len(self._funds)
 
@@ -78,23 +79,23 @@ class FundCache:
         """添加单个基金到缓存（内部方法）"""
         self._funds.append(fund)
         self._funds_by_code[fund.code] = fund
-        
+
         # 建立索引（使用 index_name 而非 tracking_index）
         if fund.index_name:
             if fund.index_name not in self._funds_by_index:
                 self._funds_by_index[fund.index_name] = set()
             self._funds_by_index[fund.index_name].add(fund.code)
-        
+
         if fund.fund_type:
             if fund.fund_type not in self._funds_by_type:
                 self._funds_by_type[fund.fund_type] = set()
             self._funds_by_type[fund.fund_type].add(fund.code)
-        
+
         if fund.currency:
             if fund.currency not in self._funds_by_currency:
                 self._funds_by_currency[fund.currency] = set()
             self._funds_by_currency[fund.currency].add(fund.code)
-        
+
         if fund.share_class:
             if fund.share_class not in self._funds_by_category:
                 self._funds_by_category[fund.share_class] = set()
@@ -110,7 +111,9 @@ class FundCache:
 
     def get_by_codes(self, codes: List[str]) -> List[Fund]:
         """按代码列表批量获取基金"""
-        return [self._funds_by_code[code] for code in codes if code in self._funds_by_code]
+        return [
+            self._funds_by_code[code] for code in codes if code in self._funds_by_code
+        ]
 
     def get_codes_by_index(self, index_code: str) -> Set[str]:
         """获取指定指数的所有基金代码"""
@@ -147,13 +150,13 @@ class FundCache:
     def update_fund(self, fund: Fund):
         """
         更新单个基金（用于更新详情）
-        
+
         Args:
             fund: 更新后的 Fund 对象
         """
         if fund.code not in self._funds_by_code:
             raise FundNotFoundError(fund.code)
-        
+
         # 更新主缓存中的对象
         old_fund = self._funds_by_code[fund.code]
         index = self._funds.index(old_fund)
@@ -173,25 +176,25 @@ class FundCache:
     def get_stats(self) -> Dict[str, int]:
         """获取缓存统计信息"""
         return {
-            'total_funds': len(self._funds),
-            'total_indices': len(self._funds_by_index),
-            'total_types': len(self._funds_by_type),
-            'total_currencies': len(self._funds_by_currency),
-            'total_categories': len(self._funds_by_category),
+            "total_funds": len(self._funds),
+            "total_indices": len(self._funds_by_index),
+            "total_types": len(self._funds_by_type),
+            "total_currencies": len(self._funds_by_currency),
+            "total_categories": len(self._funds_by_category),
         }
 
 
 class FundDetailCache:
     """
     基金详情缓存管理器
-    
+
     用于缓存已获取详细信息的基金对象，支持 TTL 过期
     """
 
     def __init__(self, ttl_minutes: int = 30):
         """
         初始化详情缓存
-        
+
         Args:
             ttl_minutes: 缓存过期时间（分钟）
         """
@@ -249,10 +252,14 @@ class FundDetailCache:
     def size(self) -> int:
         """获取缓存大小"""
         return len(self._details)
-    
+
     def cleanup_expired(self) -> int:
         """清理过期缓存，返回清理数量"""
-        expired = [code for code, (_, cache_time) in self._details.items() if self._is_expired(cache_time)]
+        expired = [
+            code
+            for code, (_, cache_time) in self._details.items()
+            if self._is_expired(cache_time)
+        ]
         for code in expired:
             del self._details[code]
         return len(expired)
