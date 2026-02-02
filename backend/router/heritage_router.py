@@ -2,6 +2,7 @@
 遗产相关 API 路由
 所有路由以 /heritage 为前缀
 """
+
 import os
 import tempfile
 from typing import Optional
@@ -13,20 +14,34 @@ from openpyxl.styles import Alignment, Border, Font, PatternFill, Side
 from openpyxl.utils import get_column_letter
 
 from ..heritage.container import container
+from ..heritage.excel_utils import (
+    compare_heritage,
+    export_heritage_to_xlsx,
+    parse_heritage_excel,
+)
 from ..heritage.exceptions import HeritageException
-from ..heritage.excel_utils import (compare_heritage, export_heritage_to_xlsx,
-                                    parse_heritage_excel)
 from ..heritage.models import WorldHeritage
-from ..heritage.schemas import (AllSitesResponse, CacheClearResponse,
-                                CategoriesResponse, CountriesResponse,
-                                DataRefreshResponse, SiteResponse, SitesResponse, StatsResponse,
-                                VisitCreate, VisitDeleteResponse,
-                                VisitResponse, YearsResponse)
+from ..heritage.schemas import (
+    AllSitesResponse,
+    CacheClearResponse,
+    CategoriesResponse,
+    CountriesResponse,
+    DataRefreshResponse,
+    SiteResponse,
+    SitesResponse,
+    StatsResponse,
+    VisitCreate,
+    VisitDeleteResponse,
+    VisitResponse,
+    YearsResponse,
+)
 
 router = APIRouter(prefix="/heritage", tags=["遗产管理"])
 
 
-def heritage_to_response(heritage: WorldHeritage, visit_date: Optional[str] = None) -> SiteResponse:
+def heritage_to_response(
+    heritage: WorldHeritage, visit_date: Optional[str] = None
+) -> SiteResponse:
     """将WorldHeritage转换为响应模型"""
     return SiteResponse(
         unique_number=heritage.unique_number,
@@ -56,14 +71,22 @@ def get_sites(
     date_inscribed: str = Query("", description="列入年份"),
     search: str = Query("", description="搜索关键词"),
     page: int = Query(1, ge=1, description="页码"),
-    limit: int = Query(20, ge=1, le=100, description="每页数量"),
+    limit: int = Query(20, ge=-1, le=10000, description="每页数量，-1或0表示返回全部"),
     visited: bool = Query(False, description="是否只显示已访问"),
     visit_year: str = Query("", description="到访年份"),
     transboundary: Optional[bool] = Query(None, description="是否只显示跨国遗产"),
     danger: Optional[bool] = Query(None, description="是否只显示濒危遗产"),
-):  
-    """获取遗产列表"""
+):
+    """
+    获取遗产列表
+
+    当 limit 为 -1 或 0 时，返回全部数据（用于地图显示）
+    """
     try:
+        # limit <= 0 表示返回全部
+        actual_limit = 10000 if limit <= 0 else limit
+        actual_page = 1 if limit <= 0 else page
+
         sites, total, by_category = container.heritage_manager.filter(
             country=country,
             category=category,
@@ -73,8 +96,8 @@ def get_sites(
             visit_year=visit_year,
             transboundary=transboundary,
             danger=danger,
-            page=page,
-            limit=limit,
+            page=actual_page,
+            limit=actual_limit,
         )
 
         # 批量获取访问日期
@@ -82,12 +105,16 @@ def get_sites(
 
         return {
             "success": True,
-            "data": [heritage_to_response(s, visit_cache.get(s.unique_number)) for s in sites],
+            "data": [
+                heritage_to_response(s, visit_cache.get(s.unique_number)) for s in sites
+            ],
             "pagination": {
-                "page": page,
-                "limit": limit,
+                "page": actual_page,
+                "limit": actual_limit if limit > 0 else total,
                 "total": total,
-                "pages": (total + limit - 1) // limit,
+                "pages": (
+                    1 if limit <= 0 else (total + actual_limit - 1) // actual_limit
+                ),
             },
             "by_category": by_category,
         }
@@ -108,7 +135,11 @@ def get_all_sites(
     transboundary: Optional[bool] = Query(None, description="是否只显示跨国遗产"),
     danger: Optional[bool] = Query(None, description="是否只显示濒危遗产"),
 ):
-    """获取所有遗产（无分页，用于地图显示）"""
+    """
+    获取所有遗产（无分页，用于地图显示）
+
+    注：此接口已弃用，建议使用 /sites?limit=-1 替代
+    """
     sites, total, _ = container.heritage_manager.filter(
         country=country,
         category=category,
@@ -125,7 +156,9 @@ def get_all_sites(
     visit_cache = container.visit_cache.get_all()
     return {
         "success": True,
-        "data": [heritage_to_response(s, visit_cache.get(s.unique_number)) for s in sites],
+        "data": [
+            heritage_to_response(s, visit_cache.get(s.unique_number)) for s in sites
+        ],
         "total": total,
     }
 
@@ -230,9 +263,7 @@ def add_visit(unique_number: int, visit: VisitCreate):
         if not success:
             raise HTTPException(status_code=404, detail="遗产不存在")
         return VisitResponse(
-            success=True,
-            unique_number=unique_number,
-            visit_date=visit.visit_date
+            success=True, unique_number=unique_number, visit_date=visit.visit_date
         )
     except HTTPException:
         raise
@@ -294,26 +325,38 @@ async def get_continent_stats(
 def export_country_stats():
     """导出国家统计数据到 Excel 文件"""
     stats = container.heritage_manager.get_country_stats()
-    
+
     # 创建工作簿
     wb = Workbook()
     ws = wb.active
     ws.title = "国家统计"
-    
+
     # 表头
-    headers = ['国家/地区', '总数', '文化遗产', '自然遗产', '混合遗产', '濒危遗产', '跨国遗产', '已到访', '到访率(%)']
-    
+    headers = [
+        "国家/地区",
+        "总数",
+        "文化遗产",
+        "自然遗产",
+        "混合遗产",
+        "濒危遗产",
+        "跨国遗产",
+        "已到访",
+        "到访率(%)",
+    ]
+
     # 样式
-    header_font = Font(bold=True, color='FFFFFF', size=11)
-    header_fill = PatternFill(start_color='4F81BD', end_color='4F81BD', fill_type='solid')
-    header_alignment = Alignment(horizontal='center', vertical='center')
-    thin_border = Border(
-        left=Side(style='thin', color='CCCCCC'),
-        right=Side(style='thin', color='CCCCCC'),
-        top=Side(style='thin', color='CCCCCC'),
-        bottom=Side(style='thin', color='CCCCCC')
+    header_font = Font(bold=True, color="FFFFFF", size=11)
+    header_fill = PatternFill(
+        start_color="4F81BD", end_color="4F81BD", fill_type="solid"
     )
-    
+    header_alignment = Alignment(horizontal="center", vertical="center")
+    thin_border = Border(
+        left=Side(style="thin", color="CCCCCC"),
+        right=Side(style="thin", color="CCCCCC"),
+        top=Side(style="thin", color="CCCCCC"),
+        bottom=Side(style="thin", color="CCCCCC"),
+    )
+
     # 写入表头
     for col_idx, header in enumerate(headers, 1):
         cell = ws.cell(row=1, column=col_idx, value=header)
@@ -321,38 +364,50 @@ def export_country_stats():
         cell.fill = header_fill
         cell.alignment = header_alignment
         cell.border = thin_border
-    
+
     # 写入数据
     for row_idx, stat in enumerate(stats, 2):
-        ws.cell(row=row_idx, column=1, value=stat.get('country', '')).border = thin_border
-        ws.cell(row=row_idx, column=2, value=stat.get('total', 0)).border = thin_border
-        ws.cell(row=row_idx, column=3, value=stat.get('cultural', 0)).border = thin_border
-        ws.cell(row=row_idx, column=4, value=stat.get('natural', 0)).border = thin_border
-        ws.cell(row=row_idx, column=5, value=stat.get('mixed', 0)).border = thin_border
-        ws.cell(row=row_idx, column=6, value=stat.get('danger', 0)).border = thin_border
-        ws.cell(row=row_idx, column=7, value=stat.get('transboundary', 0)).border = thin_border
-        ws.cell(row=row_idx, column=8, value=stat.get('visited', 0)).border = thin_border
-        ws.cell(row=row_idx, column=9, value=stat.get('visited_percent', 0)).border = thin_border
-    
+        ws.cell(row=row_idx, column=1, value=stat.get("country", "")).border = (
+            thin_border
+        )
+        ws.cell(row=row_idx, column=2, value=stat.get("total", 0)).border = thin_border
+        ws.cell(row=row_idx, column=3, value=stat.get("cultural", 0)).border = (
+            thin_border
+        )
+        ws.cell(row=row_idx, column=4, value=stat.get("natural", 0)).border = (
+            thin_border
+        )
+        ws.cell(row=row_idx, column=5, value=stat.get("mixed", 0)).border = thin_border
+        ws.cell(row=row_idx, column=6, value=stat.get("danger", 0)).border = thin_border
+        ws.cell(row=row_idx, column=7, value=stat.get("transboundary", 0)).border = (
+            thin_border
+        )
+        ws.cell(row=row_idx, column=8, value=stat.get("visited", 0)).border = (
+            thin_border
+        )
+        ws.cell(row=row_idx, column=9, value=stat.get("visited_percent", 0)).border = (
+            thin_border
+        )
+
     # 设置列宽
     column_widths = [20, 8, 10, 10, 10, 10, 10, 10, 12]
     for col_idx, width in enumerate(column_widths, 1):
         ws.column_dimensions[get_column_letter(col_idx)].width = width
-    
+
     # 冻结首行
-    ws.freeze_panes = 'A2'
-    
+    ws.freeze_panes = "A2"
+
     # 保存到临时文件
     with tempfile.NamedTemporaryFile(delete=False, suffix=".xlsx") as tmp:
         tmp_path = tmp.name
-    
+
     wb.save(tmp_path)
     wb.close()
-    
+
     return FileResponse(
         tmp_path,
         filename="world_heritage_country_stats.xlsx",
-        media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+        media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
     )
 
 
@@ -367,17 +422,19 @@ async def export_continent_stats():
     ws.title = "洲际统计"
 
     # 表头
-    headers = ['洲', '总数', '文化遗产', '自然遗产', '混合遗产', '已到访', '到访率(%)']
+    headers = ["洲", "总数", "文化遗产", "自然遗产", "混合遗产", "已到访", "到访率(%)"]
 
     # 样式
-    header_font = Font(bold=True, color='FFFFFF', size=11)
-    header_fill = PatternFill(start_color='4F81BD', end_color='4F81BD', fill_type='solid')
-    header_alignment = Alignment(horizontal='center', vertical='center')
+    header_font = Font(bold=True, color="FFFFFF", size=11)
+    header_fill = PatternFill(
+        start_color="4F81BD", end_color="4F81BD", fill_type="solid"
+    )
+    header_alignment = Alignment(horizontal="center", vertical="center")
     thin_border = Border(
-        left=Side(style='thin', color='CCCCCC'),
-        right=Side(style='thin', color='CCCCCC'),
-        top=Side(style='thin', color='CCCCCC'),
-        bottom=Side(style='thin', color='CCCCCC')
+        left=Side(style="thin", color="CCCCCC"),
+        right=Side(style="thin", color="CCCCCC"),
+        top=Side(style="thin", color="CCCCCC"),
+        bottom=Side(style="thin", color="CCCCCC"),
     )
 
     # 写入表头
@@ -390,13 +447,23 @@ async def export_continent_stats():
 
     # 写入数据
     for row_idx, stat in enumerate(stats, 2):
-        ws.cell(row=row_idx, column=1, value=stat.get('continent', '')).border = thin_border
-        ws.cell(row=row_idx, column=2, value=stat.get('total', 0)).border = thin_border
-        ws.cell(row=row_idx, column=3, value=stat.get('cultural', 0)).border = thin_border
-        ws.cell(row=row_idx, column=4, value=stat.get('natural', 0)).border = thin_border
-        ws.cell(row=row_idx, column=5, value=stat.get('mixed', 0)).border = thin_border
-        ws.cell(row=row_idx, column=6, value=stat.get('visited', 0)).border = thin_border
-        ws.cell(row=row_idx, column=7, value=stat.get('visited_percent', 0)).border = thin_border
+        ws.cell(row=row_idx, column=1, value=stat.get("continent", "")).border = (
+            thin_border
+        )
+        ws.cell(row=row_idx, column=2, value=stat.get("total", 0)).border = thin_border
+        ws.cell(row=row_idx, column=3, value=stat.get("cultural", 0)).border = (
+            thin_border
+        )
+        ws.cell(row=row_idx, column=4, value=stat.get("natural", 0)).border = (
+            thin_border
+        )
+        ws.cell(row=row_idx, column=5, value=stat.get("mixed", 0)).border = thin_border
+        ws.cell(row=row_idx, column=6, value=stat.get("visited", 0)).border = (
+            thin_border
+        )
+        ws.cell(row=row_idx, column=7, value=stat.get("visited_percent", 0)).border = (
+            thin_border
+        )
 
     # 设置列宽
     column_widths = [12, 8, 10, 10, 10, 10, 12]
@@ -404,7 +471,7 @@ async def export_continent_stats():
         ws.column_dimensions[get_column_letter(col_idx)].width = width
 
     # 冻结首行
-    ws.freeze_panes = 'A2'
+    ws.freeze_panes = "A2"
 
     # 保存到临时文件
     with tempfile.NamedTemporaryFile(delete=False, suffix=".xlsx") as tmp:
@@ -416,7 +483,7 @@ async def export_continent_stats():
     return FileResponse(
         tmp_path,
         filename="world_heritage_continent_stats.xlsx",
-        media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+        media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
     )
 
 
@@ -481,13 +548,15 @@ async def analyze_import(file: UploadFile = File(...)):
             else:
                 # 只有当字段有实际变化时才视为更新
                 diff = compare_heritage(current_sites[num], h)
-                if diff['changed_fields']:
-                    to_update.append({
-                        'heritage': h,
-                        'changed_fields': diff['changed_fields'],
-                        'old_values': diff['old_values'],
-                        'new_values': diff['new_values'],
-                    })
+                if diff["changed_fields"]:
+                    to_update.append(
+                        {
+                            "heritage": h,
+                            "changed_fields": diff["changed_fields"],
+                            "old_values": diff["old_values"],
+                            "new_values": diff["new_values"],
+                        }
+                    )
 
         # 判断删除（数据库中有但Excel中没有的）
         for num, s in current_sites.items():
@@ -507,12 +576,12 @@ async def analyze_import(file: UploadFile = File(...)):
                 "additions": [h.to_dict() for h in to_add],
                 "updates": [
                     {
-                        "unique_number": item['heritage'].unique_number,
-                        "name_zh": item['heritage'].name_zh,
-                        "name_en": item['heritage'].name_en,
-                        "changed_fields": item['changed_fields'],
-                        "old_values": item['old_values'],
-                        "new_values": item['new_values'],
+                        "unique_number": item["heritage"].unique_number,
+                        "name_zh": item["heritage"].name_zh,
+                        "name_en": item["heritage"].name_en,
+                        "changed_fields": item["changed_fields"],
+                        "old_values": item["old_values"],
+                        "new_values": item["new_values"],
                     }
                     for item in to_update
                 ],
@@ -546,7 +615,9 @@ async def confirm_import(
     update_numbers = set(changes_dict.get("update_unique_numbers", []))
     delete_numbers = set(changes_dict.get("delete_unique_numbers", []))
 
-    logger.info(f"开始导入: 新增 {len(add_numbers)}, 更新 {len(update_numbers)}, 删除 {len(delete_numbers)}")
+    logger.info(
+        f"开始导入: 新增 {len(add_numbers)}, 更新 {len(update_numbers)}, 删除 {len(delete_numbers)}"
+    )
 
     with tempfile.NamedTemporaryFile(delete=False, suffix=".xlsx") as tmp:
         content = await file.read()
@@ -573,21 +644,23 @@ async def confirm_import(
             logger.info(f"批量新增 {len(to_add_list)} 条记录...")
             container.heritage_manager.bulk_insert(to_add_list)
             stats["added"] = len(to_add_list)
-            logger.info(f"新增完成")
+            logger.info("新增完成")
 
         # 批量更新（也使用 bulk_insert，因为已改为 upsert）
         if to_update_list:
             logger.info(f"批量更新 {len(to_update_list)} 条记录...")
             container.heritage_manager.bulk_insert(to_update_list)
             stats["updated"] = len(to_update_list)
-            logger.info(f"更新完成")
+            logger.info("更新完成")
 
         # 处理删除（逐条删除，通常数量较少）
         for num in delete_numbers:
             if container.heritage_manager.delete(num):
                 stats["deleted"] += 1
 
-        logger.info(f"导入完成: 新增 {stats['added']}, 更新 {stats['updated']}, 删除 {stats['deleted']}")
+        logger.info(
+            f"导入完成: 新增 {stats['added']}, 更新 {stats['updated']}, 删除 {stats['deleted']}"
+        )
 
         return {
             "success": True,
@@ -644,7 +717,7 @@ def export_sites(
         return FileResponse(
             tmp_path,
             filename="world_heritage_sites.xlsx",
-            media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+            media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
         )
     except Exception as e:
         os.unlink(tmp_path)

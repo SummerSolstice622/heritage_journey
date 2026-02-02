@@ -1,7 +1,6 @@
 """
 Test cases for heritage years and visit-years API endpoints
 """
-import pytest
 
 
 class TestGetYears:
@@ -34,11 +33,17 @@ class TestGetYears:
         """Test that years are valid"""
         response = client.get("/heritage/years")
         data = response.json()
-        
+
         for year_item in data["data"]:
-            year_value = year_item if isinstance(year_item, (int, str)) else year_item.get("year")
+            year_value = (
+                year_item
+                if isinstance(year_item, (int, str))
+                else year_item.get("year")
+            )
             if year_value:
-                year_int = int(year_value) if isinstance(year_value, str) else year_value
+                year_int = (
+                    int(year_value) if isinstance(year_value, str) else year_value
+                )
                 # First World Heritage site was inscribed in 1978
                 assert year_int >= 1978, f"Invalid year: {year_int}"
 

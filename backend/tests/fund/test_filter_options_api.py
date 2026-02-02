@@ -1,7 +1,6 @@
 """
 Test cases for fund filter options API endpoint
 """
-import pytest
 
 
 class TestFilterOptions:
@@ -50,9 +49,9 @@ class TestAvailableCategories:
 
     def test_available_categories_with_index(self, client):
         """Test getting available categories for specific index"""
-        response = client.get("/fund/available-categories", params={
-            "index_names": "纳斯达克100"
-        })
+        response = client.get(
+            "/fund/available-categories", params={"index_names": "纳斯达克100"}
+        )
         assert response.status_code == 200
         data = response.json()
         assert data["success"] is True
@@ -72,9 +71,7 @@ class TestAvailableCurrencies:
 
     def test_available_currencies_with_category(self, client):
         """Test getting available currencies for specific category"""
-        response = client.get("/fund/available-currencies", params={
-            "category": "A"
-        })
+        response = client.get("/fund/available-currencies", params={"category": "A"})
         assert response.status_code == 200
         data = response.json()
         assert data["success"] is True

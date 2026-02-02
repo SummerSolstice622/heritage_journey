@@ -5,9 +5,7 @@
       :stats="stats"
       title="遗产列表"
       subtitle="探索全球文化遗产与自然遗产"
-      :show-actions="true"
-      @open-import="showImportDialog = true"
-      @open-settings="showSettingsDialog = true"
+      :show-actions="false"
     />
 
     <!-- 主要内容 -->
@@ -117,7 +115,7 @@ export default {
     const viewMode = ref('list')
     const showImportDialog = ref(false)
     const showSettingsDialog = ref(false)
-    
+
     // 显示设置
     const displaySettings = reactive(getDisplaySettings())
 
@@ -131,12 +129,12 @@ export default {
         fetchAllSites()
       }
     })
-    
+
     // 包装 handleFilterChange 和 handleReset
     const handleFilterChange = (newFilters) => {
       onFilterChange(newFilters)
     }
-    
+
     const handleReset = async () => {
       // 重置 filters 为默认值
       Object.assign(filters, {
@@ -266,5 +264,6 @@ export default {
   border-radius: 12px;
   padding: 24px;
   box-shadow: 0 1px 3px rgba(0, 0, 0, 0.1);
+  max-width: 100%;
 }
 </style>

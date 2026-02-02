@@ -1,6 +1,7 @@
 """
 FastAPI 后端 API - 世界遗产列表展示 + 基金净值
 """
+
 from contextlib import asynccontextmanager
 
 from fastapi import FastAPI
@@ -9,6 +10,8 @@ from fastapi.middleware.cors import CORSMiddleware
 from .fund.container import fund_container
 from .heritage.container import container as heritage_container
 from .heritage.schemas import HealthResponse
+from .router import fund_router, heritage_router, movie_router  # noqa: E402
+from .router.llm_router import router as llm_router  # noqa: E402
 
 
 @asynccontextmanager
@@ -40,10 +43,6 @@ app.add_middleware(
     allow_methods=["*"],
     allow_headers=["*"],
 )
-
-# 引入路由
-from .router import fund_router, heritage_router, movie_router
-from .router.llm_router import router as llm_router
 
 app.include_router(heritage_router)
 app.include_router(fund_router)

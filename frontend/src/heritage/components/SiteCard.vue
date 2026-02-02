@@ -35,8 +35,8 @@
 
       <!-- 收起时的简介 -->
       <div class="site-content" v-if="!isExpanded">
-        <div 
-          class="site-description" 
+        <div
+          class="site-description"
           ref="descriptionRef"
           :style="{ '-webkit-line-clamp': descriptionLines }"
         >{{ displayDescription }}</div>
@@ -108,7 +108,7 @@
         </div>
       </div>
     </Teleport>
-    
+
     <!-- LLM 对话框 -->
     <LLMDialog
       v-model="showLLMDialog"
@@ -141,7 +141,7 @@ export default {
     const descriptionRef = ref(null)
     const isOverflowing = ref(false)
     const showLLMDialog = ref(false)
-    
+
     // 中文字符按 2 个计算长度，英文按 1 个计算
     const getTextLength = (text) => {
       let length = 0
@@ -155,7 +155,7 @@ export default {
       }
       return length
     }
-    
+
     // 根据行数计算最大字符数（中文约 25 字/行，英文约 50 字/行）
     const MAX_PREVIEW_LENGTH = computed(() => props.descriptionLines * 50)
 

@@ -3,6 +3,7 @@
 用于获取基金净值数据
 返回原始数据，由 builder 进行处理
 """
+
 import asyncio
 import re
 from typing import List, Optional, Tuple
@@ -29,7 +30,7 @@ class EastMoneyClient:
                     "Accept": "*/*",
                     "Referer": "http://fund.eastmoney.com/",
                 },
-                connector=aiohttp.TCPConnector(ssl=False)  # 禁用 SSL 验证
+                connector=aiohttp.TCPConnector(ssl=False),  # 禁用 SSL 验证
             )
         return self.session
 
@@ -55,9 +56,11 @@ class EastMoneyClient:
 
         for attempt in range(self.MAX_RETRIES):
             try:
-                async with session.get(url, timeout=aiohttp.ClientTimeout(total=timeout)) as response:
+                async with session.get(
+                    url, timeout=aiohttp.ClientTimeout(total=timeout)
+                ) as response:
                     if response.status == 200:
-                        return await response.text(encoding='utf-8')
+                        return await response.text(encoding="utf-8")
                     else:
                         return None
             except asyncio.TimeoutError:
@@ -85,10 +88,12 @@ class EastMoneyClient:
         url = f"{self.BASE_URL}/js/fundcode_search.js"
 
         try:
-            async with session.get(url, timeout=aiohttp.ClientTimeout(total=30)) as response:
+            async with session.get(
+                url, timeout=aiohttp.ClientTimeout(total=30)
+            ) as response:
                 if response.status == 200:
                     text = await response.text()
-                    text = text.replace('var r = ', '')
+                    text = text.replace("var r = ", "")
 
                     # 提取基金信息，返回原始元组数据
                     pattern = r'"(\d{6})","([^"]+)","([^"]+)","([^"]+)","([^"]+)"'
@@ -113,7 +118,7 @@ class EastMoneyClient:
             str: 原始响应文本，失败返回 None
         """
         # 去除前导零，统一使用6位基金代码
-        fund_code = fund_code.lstrip('0') or '0'
+        fund_code = fund_code.lstrip("0") or "0"
         url = f"{self.BASE_URL}/pingzhongdata/{fund_code}.js"
 
         return await self._request_with_retry(url)
@@ -130,23 +135,23 @@ class EastMoneyClient:
         """
         url = f"http://fundf10.eastmoney.com/fhsp_{fund_code}.html"
         text = await self._request_with_retry(url, timeout=10)
-        
+
         if not text:
             return []
-        
+
         # 解析分红表格
         # 格式: <td>2020年</td><td>2020-01-10</td><td>2020-01-09</td><td>每份派现金0.4000元</td>
         # 第三个 td 是除息日，第四个 td 是分红金额
-        pattern = r'<tr><td>\d{4}年</td><td>[^<]+</td><td>(\d{4}-\d{2}-\d{2})</td><td>每份派现金([\d.]+)元</td>'
+        pattern = r"<tr><td>\d{4}年</td><td>[^<]+</td><td>(\d{4}-\d{2}-\d{2})</td><td>每份派现金([\d.]+)元</td>"
         matches = re.findall(pattern, text)
-        
+
         dividends = []
         for date_str, amount_str in matches:
             try:
                 dividends.append((date_str, float(amount_str)))
             except ValueError:
                 continue
-        
+
         # 按日期排序
         dividends.sort(key=lambda x: x[0])
         return dividends
@@ -154,7 +159,7 @@ class EastMoneyClient:
 
 # 单例客户端
 _client: Optional[EastMoneyClient] = None
- 
+
 
 async def get_client() -> EastMoneyClient:
     """获取东方财富客户端单例"""

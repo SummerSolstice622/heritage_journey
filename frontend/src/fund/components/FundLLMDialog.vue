@@ -11,13 +11,13 @@
         <el-icon class="loading-icon"><Loading /></el-icon>
         <span>正在获取信息...</span>
       </div>
-      
+
       <div v-else class="content-container">
         <div class="markdown-content" v-html="renderedContent"></div>
         <span v-if="loading" class="typing-cursor">|</span>
       </div>
     </div>
-    
+
     <template #footer>
       <el-button @click="visible = false">关闭</el-button>
       <el-button type="primary" @click="refresh" :loading="loading">

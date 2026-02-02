@@ -3,6 +3,7 @@
 用于获取基金净值数据
 返回原始数据，由 builder 进行处理
 """
+
 import asyncio
 import re
 from typing import List, Optional, Tuple
@@ -29,7 +30,7 @@ class EastMoneyClient:
                     "Accept": "*/*",
                     "Referer": "http://fund.eastmoney.com/",
                 },
-                connector=aiohttp.TCPConnector(ssl=False)  # 禁用 SSL 验证
+                connector=aiohttp.TCPConnector(ssl=False),  # 禁用 SSL 验证
             )
         return self.session
 
@@ -56,31 +57,39 @@ class EastMoneyClient:
             # 每次重试时重新创建会话，避免会话失效
             session = await self._create_session()
             try:
-                async with session.get(url, timeout=aiohttp.ClientTimeout(total=timeout)) as response:
+                async with session.get(
+                    url, timeout=aiohttp.ClientTimeout(total=timeout)
+                ) as response:
                     if response.status == 200:
-                        text = await response.text(encoding='utf-8')
+                        text = await response.text(encoding="utf-8")
                         # 检查返回的是否是错误页面
-                        if '<title>页面未找到</title>' in text[:500]:
+                        if "<title>页面未找到</title>" in text[:500]:
                             # 尝试不使用前导零
-                            code_match = re.search(r'pingzhongdata/(\d+)\.js', url)
+                            code_match = re.search(r"pingzhongdata/(\d+)\.js", url)
                             if code_match:
-                                code = code_match.group(1)
                                 # 尝试原始代码
                                 if attempt == 0:
                                     # 第一次尝试用原始代码（不去除前导零）
-                                    original_code = url.split('/')[-1].replace('.js', '')
+                                    original_code = url.split("/")[-1].replace(
+                                        ".js", ""
+                                    )
                                     new_url = f"{self.BASE_URL}/pingzhongdata/{original_code}.js"
-                                    return await self._request_with_retry_inner(new_url, timeout)
+                                    return await self._request_with_retry_inner(
+                                        new_url, timeout
+                                    )
                         return text
                     elif response.status == 404:
                         # 页面未找到，尝试备用方式
                         if attempt == 0:
-                            code_match = re.search(r'pingzhongdata/(\d+)\.js', url)
+                            code_match = re.search(r"pingzhongdata/(\d+)\.js", url)
                             if code_match:
-                                code = code_match.group(1)
-                                original_code = url.split('/')[-1].replace('.js', '')
-                                new_url = f"{self.BASE_URL}/pingzhongdata/{original_code}.js"
-                                return await self._request_with_retry_inner(new_url, timeout)
+                                original_code = url.split("/")[-1].replace(".js", "")
+                                new_url = (
+                                    f"{self.BASE_URL}/pingzhongdata/{original_code}.js"
+                                )
+                                return await self._request_with_retry_inner(
+                                    new_url, timeout
+                                )
                         return None
                     else:
                         last_error = f"HTTP {response.status}"
@@ -97,13 +106,17 @@ class EastMoneyClient:
         print(f"请求失败 {self.MAX_RETRIES} 次: {url}, 错误: {last_error}")
         return None
 
-    async def _request_with_retry_inner(self, url: str, timeout: int = 10) -> Optional[str]:
+    async def _request_with_retry_inner(
+        self, url: str, timeout: int = 10
+    ) -> Optional[str]:
         """内部请求方法，用于备用 URL"""
         session = await self._create_session()
         try:
-            async with session.get(url, timeout=aiohttp.ClientTimeout(total=timeout)) as response:
+            async with session.get(
+                url, timeout=aiohttp.ClientTimeout(total=timeout)
+            ) as response:
                 if response.status == 200:
-                    return await response.text(encoding='utf-8')
+                    return await response.text(encoding="utf-8")
                 return None
         except Exception as e:
             print(f"备用请求失败: {url}, 错误: {e}")
@@ -117,7 +130,7 @@ class EastMoneyClient:
                 "Accept": "*/*",
                 "Referer": "http://fund.eastmoney.com/",
             },
-            connector=aiohttp.TCPConnector(ssl=False)
+            connector=aiohttp.TCPConnector(ssl=False),
         )
 
     async def get_all_funds(self) -> List[Tuple[str, str, str, str, str]]:
@@ -132,10 +145,12 @@ class EastMoneyClient:
         url = f"{self.BASE_URL}/js/fundcode_search.js"
 
         try:
-            async with session.get(url, timeout=aiohttp.ClientTimeout(total=30)) as response:
+            async with session.get(
+                url, timeout=aiohttp.ClientTimeout(total=30)
+            ) as response:
                 if response.status == 200:
                     text = await response.text()
-                    text = text.replace('var r = ', '')
+                    text = text.replace("var r = ", "")
 
                     # 提取基金信息，返回原始元组数据
                     pattern = r'"(\d{6})","([^"]+)","([^"]+)","([^"]+)","([^"]+)"'

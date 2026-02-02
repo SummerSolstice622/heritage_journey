@@ -340,8 +340,11 @@ export default {
         const response = await api.post('/fund/holdings/snapshots')
         if (response.data.success) {
           ElMessage.success(response.data.message || '快照保存成功')
+          // 刷新图表数据
           await fetchChartData()
           nextTick(() => renderChart())
+          // 刷新日涨幅和日盈亏
+          await fetchDailyChange()
         } else {
           ElMessage.error('保存失败')
         }

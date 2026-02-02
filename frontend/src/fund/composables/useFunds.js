@@ -40,7 +40,7 @@ export function useFunds() {
     if (pageType) {
       currentPageType.value = pageType
     }
-    
+
     loading.value = true
     error.value = null
 
@@ -85,7 +85,7 @@ export function useFunds() {
           params.append('is_feeder', filters.isFeeder)
         }
       }
-      
+
       if (filters.search) {
         params.append('search', filters.search)
       }

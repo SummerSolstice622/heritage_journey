@@ -1,7 +1,8 @@
 """
 基金查询服务
 """
-from typing import Any, Dict, List, Optional
+
+from typing import List, Optional
 
 from ..core.cache import FundCache
 from ..core.models import Fund
@@ -68,7 +69,8 @@ class FundQueryService:
         if search:
             search_lower = search.lower()
             funds = [
-                f for f in funds
+                f
+                for f in funds
                 if search_lower in f.name.lower()
                 or search in f.code
                 or search_lower in f.pinyin_full.lower()
@@ -78,10 +80,7 @@ class FundQueryService:
         return funds
 
     def sort_funds(
-        self,
-        funds: List[Fund],
-        sort_by: str = "name",
-        sort_order: str = "asc"
+        self, funds: List[Fund], sort_by: str = "name", sort_order: str = "asc"
     ) -> List[Fund]:
         """
         排序基金
@@ -104,52 +103,45 @@ class FundQueryService:
             return sorted(
                 funds,
                 key=lambda x: x.fund_rate if x.fund_rate is not None else 999,
-                reverse=reverse
+                reverse=reverse,
             )
         elif sort_by == "return_1d":
             return sorted(
                 funds,
                 key=lambda x: x.return_1d if x.return_1d is not None else -999,
-                reverse=reverse
+                reverse=reverse,
             )
         elif sort_by == "return_1y":
             return sorted(
                 funds,
                 key=lambda x: x.return_1y if x.return_1y is not None else -999,
-                reverse=reverse
+                reverse=reverse,
             )
         elif sort_by == "return_6m":
             return sorted(
                 funds,
                 key=lambda x: x.return_6m if x.return_6m is not None else -999,
-                reverse=reverse
+                reverse=reverse,
             )
         elif sort_by == "return_3m":
             return sorted(
                 funds,
                 key=lambda x: x.return_3m if x.return_3m is not None else -999,
-                reverse=reverse
+                reverse=reverse,
             )
         elif sort_by == "return_1m":
             return sorted(
                 funds,
                 key=lambda x: x.return_1m if x.return_1m is not None else -999,
-                reverse=reverse
+                reverse=reverse,
             )
         elif sort_by == "establish_date":
-            return sorted(
-                funds,
-                key=lambda x: x.establish_date or "",
-                reverse=reverse
-            )
+            return sorted(funds, key=lambda x: x.establish_date or "", reverse=reverse)
         else:
             return sorted(funds, key=lambda x: x.name, reverse=reverse)
 
     def paginate_funds(
-        self,
-        funds: List[Fund],
-        page: int = 1,
-        limit: int = 20
+        self, funds: List[Fund], page: int = 1, limit: int = 20
     ) -> tuple:
         """
         分页
@@ -172,7 +164,7 @@ class FundQueryService:
             "page": page,
             "limit": limit,
             "total": total,
-            "pages": total_pages
+            "pages": total_pages,
         }
 
         return paginated, pagination

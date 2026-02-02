@@ -1,12 +1,13 @@
 """
 基金详情服务
 """
+
 import asyncio
 from typing import Dict, List, Optional
 
+from ..api.client import EastMoneyClient
 from ..core.builder import FundDetailBuilder
 from ..core.cache import FundCache, FundDetailCache
-from ..api.client import EastMoneyClient
 from ..core.exceptions import FundNotFoundError
 from ..core.models import Fund
 
@@ -21,10 +22,7 @@ class FundDetailService:
     """
 
     def __init__(
-        self,
-        client: EastMoneyClient,
-        cache: FundCache,
-        detail_cache: FundDetailCache
+        self, client: EastMoneyClient, cache: FundCache, detail_cache: FundDetailCache
     ):
         self.client = client
         self.cache = cache
@@ -64,10 +62,10 @@ class FundDetailService:
 
                 # 更新详情缓存
                 self.detail_cache.set(code, fund)
-                
+
                 # 同步更新主缓存
                 self.cache.update_fund(fund)
-                
+
                 return fund
             except Exception as e:
                 print(f"获取基金 {code} 详情失败: {str(e)}")
@@ -82,8 +80,10 @@ class FundDetailService:
                 result[code] = fund
 
         # 合并已缓存的结果
-        result.update(self.detail_cache.get_batch([c for c in codes if c not in result]))
-        
+        result.update(
+            self.detail_cache.get_batch([c for c in codes if c not in result])
+        )
+
         return result
 
     async def get_fund_nav(self, fund_code: str) -> Dict:

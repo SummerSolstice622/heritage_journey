@@ -99,11 +99,11 @@ export default {
     const onVisitedChange = () => {
       emit('filter-change', { ...localFilters, trigger: 'visited' })
     }
-    
+
     const onTransboundaryChange = () => {
       emit('filter-change', { ...localFilters, trigger: 'transboundary' })
     }
-    
+
     const onDangerChange = () => {
       emit('filter-change', { ...localFilters, trigger: 'danger' })
     }

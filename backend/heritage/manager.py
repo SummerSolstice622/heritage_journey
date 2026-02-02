@@ -2,13 +2,19 @@
 业务逻辑层 - HeritageManager（门面类）
 职责：组合各个专职服务，提供统一接口，保持向后兼容
 """
+
 from typing import Any, Dict, List, Optional, Tuple
 
 from .cache import HeritageCache, VisitCache
 from .db.base import BaseHeritageDB, BaseVisitDB
 from .exceptions import HeritageCacheError, HeritageDBError, HeritageNotFoundError
 from .models import WorldHeritage
-from .services import HeritageQueryService, HeritageStatsService, VisitService, HeritageCRUDService
+from .services import (
+    HeritageCRUDService,
+    HeritageQueryService,
+    HeritageStatsService,
+    VisitService,
+)
 
 
 class HeritageManager:
@@ -27,13 +33,13 @@ class HeritageManager:
         heritage_db: BaseHeritageDB,
         visit_db: BaseVisitDB,
         cache: HeritageCache,
-        visit_cache: VisitCache
+        visit_cache: VisitCache,
     ):
         self._heritage_db = heritage_db
         self._visit_db = visit_db
         self._cache = cache
         self._visit_cache = visit_cache
-        
+
         # 初始化服务（延迟到 init_cache 之后）
         self._query_service: Optional[HeritageQueryService] = None
         self._stats_service: Optional[HeritageStatsService] = None
@@ -44,8 +50,12 @@ class HeritageManager:
         """初始化各个服务"""
         self._query_service = HeritageQueryService(self._cache, self._visit_cache)
         self._stats_service = HeritageStatsService(self._query_service)
-        self._visit_service = VisitService(self._visit_db, self._visit_cache, self._query_service)
-        self._crud_service = HeritageCRUDService(self._heritage_db, self._cache, self.init_cache)
+        self._visit_service = VisitService(
+            self._visit_db, self._visit_cache, self._query_service
+        )
+        self._crud_service = HeritageCRUDService(
+            self._heritage_db, self._cache, self.init_cache
+        )
 
     def init_cache(self) -> int:
         """初始化缓存（全量加载）"""
@@ -53,18 +63,18 @@ class HeritageManager:
             heritages = self._heritage_db.get_all()
         except Exception as e:
             raise HeritageDBError(f"获取遗产数据失败: {str(e)}")
-        
+
         try:
             visits = self._visit_db.get_all_visits()
-            visit_dates = {v['unique_number']: v['visit_date'] for v in visits}
+            visit_dates = {v["unique_number"]: v["visit_date"] for v in visits}
             self._visit_cache.refresh(visit_dates)
             self._cache.refresh(heritages)
         except Exception as e:
             raise HeritageCacheError(f"缓存初始化失败: {str(e)}")
-        
+
         # 缓存初始化后再初始化服务
         self._init_services()
-        
+
         return len(heritages)
 
     def refresh_cache(self) -> int:
@@ -83,21 +93,28 @@ class HeritageManager:
 
     def filter(
         self,
-        country: str = '',
-        category: str = '',
-        date_inscribed: str = '',
-        search: str = '',
+        country: str = "",
+        category: str = "",
+        date_inscribed: str = "",
+        search: str = "",
         visited_only: bool = False,
-        visit_year: str = '',
+        visit_year: str = "",
         transboundary: Optional[bool] = None,
         danger: Optional[bool] = None,
         page: int = 1,
-        limit: int = 20
+        limit: int = 20,
     ) -> Tuple[List[WorldHeritage], int, Dict[str, int]]:
         return self._query_service.filter(
-            country, category, date_inscribed, search,
-            visited_only, visit_year, transboundary, danger,
-            page, limit
+            country,
+            category,
+            date_inscribed,
+            search,
+            visited_only,
+            visit_year,
+            transboundary,
+            danger,
+            page,
+            limit,
         )
 
     def get_countries(self, **kwargs) -> List[Dict[str, str]]:
@@ -112,7 +129,9 @@ class HeritageManager:
     def get_visit_years(self, **kwargs) -> List[int]:
         return self._query_service.get_visit_years(**kwargs)
 
-    def get_visited_sites(self, page: int = 1, limit: int = 20) -> Tuple[List[WorldHeritage], int]:
+    def get_visited_sites(
+        self, page: int = 1, limit: int = 20
+    ) -> Tuple[List[WorldHeritage], int]:
         return self._query_service.get_visited_sites(page, limit)
 
     # ========== 统计操作（委托给 StatsService）==========
@@ -125,7 +144,9 @@ class HeritageManager:
     def get_visit_stats_by_year(self) -> List[Dict[str, Any]]:
         return self._stats_service.get_visit_stats_by_year()
 
-    async def get_continent_stats(self, visited_only: bool = False) -> List[Dict[str, Any]]:
+    async def get_continent_stats(
+        self, visited_only: bool = False
+    ) -> List[Dict[str, Any]]:
         """获取按洲统计的遗产数据"""
         return await self._stats_service.get_continent_stats(visited_only)
 

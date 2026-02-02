@@ -1,8 +1,8 @@
 <template>
   <div class="heritage-page">
     <!-- 顶部导航 -->
-    <AppHeader 
-      :stats="pageStats" 
+    <AppHeader
+      :stats="pageStats"
       title="地区统计"
       subtitle="世界遗产地区分布统计"
       :show-actions="false"
@@ -37,16 +37,16 @@
             style="width: 100%"
             max-height="calc(100vh - 360px)"
           >
-            <el-table-column 
-              :prop="viewMode === 'country' ? 'country' : 'continent'" 
-              :label="viewMode === 'country' ? '国家/地区' : '洲'" 
+            <el-table-column
+              :prop="viewMode === 'country' ? 'country' : 'continent'"
+              :label="viewMode === 'country' ? '国家/地区' : '洲'"
               width="180"
               sortable="custom"
               fixed
             />
-            <el-table-column 
-              prop="total" 
-              label="总数" 
+            <el-table-column
+              prop="total"
+              label="总数"
               width="90"
               sortable="custom"
               align="center"
@@ -55,9 +55,9 @@
                 <span class="count-badge total">{{ row.total }}</span>
               </template>
             </el-table-column>
-            <el-table-column 
-              prop="cultural" 
-              label="文化遗产" 
+            <el-table-column
+              prop="cultural"
+              label="文化遗产"
               width="100"
               sortable="custom"
               align="center"
@@ -67,9 +67,9 @@
                 <span v-else class="zero">-</span>
               </template>
             </el-table-column>
-            <el-table-column 
-              prop="natural" 
-              label="自然遗产" 
+            <el-table-column
+              prop="natural"
+              label="自然遗产"
               width="100"
               sortable="custom"
               align="center"
@@ -79,9 +79,9 @@
                 <span v-else class="zero">-</span>
               </template>
             </el-table-column>
-            <el-table-column 
-              prop="mixed" 
-              label="混合遗产" 
+            <el-table-column
+              prop="mixed"
+              label="混合遗产"
               width="100"
               sortable="custom"
               align="center"
@@ -91,10 +91,10 @@
                 <span v-else class="zero">-</span>
               </template>
             </el-table-column>
-            <el-table-column 
+            <el-table-column
               v-if="viewMode === 'country'"
-              prop="danger" 
-              label="濒危遗产" 
+              prop="danger"
+              label="濒危遗产"
               width="100"
               sortable="custom"
               align="center"
@@ -104,10 +104,10 @@
                 <span v-else class="zero">-</span>
               </template>
             </el-table-column>
-            <el-table-column 
+            <el-table-column
               v-if="viewMode === 'country'"
-              prop="transboundary" 
-              label="跨国遗产" 
+              prop="transboundary"
+              label="跨国遗产"
               width="100"
               sortable="custom"
               align="center"
@@ -117,9 +117,9 @@
                 <span v-else class="zero">-</span>
               </template>
             </el-table-column>
-            <el-table-column 
-              prop="visited" 
-              label="已到访" 
+            <el-table-column
+              prop="visited"
+              label="已到访"
               width="100"
               sortable="custom"
               align="center"
@@ -129,16 +129,16 @@
                 <span v-else class="zero">-</span>
               </template>
             </el-table-column>
-            <el-table-column 
-              prop="visited_percent" 
-              label="到访率" 
+            <el-table-column
+              prop="visited_percent"
+              label="到访率"
               width="120"
               sortable="custom"
               align="center"
             >
               <template #default="{ row }">
-                <el-progress 
-                  :percentage="row.visited_percent" 
+                <el-progress
+                  :percentage="row.visited_percent"
                   :stroke-width="12"
                   :show-text="true"
                   :color="getProgressColor(row.visited_percent)"
@@ -237,26 +237,26 @@ export default {
     const sortedStats = computed(() => {
       const data = [...currentStats.value]
       if (!sortProp.value) return data
-      
+
       data.sort((a, b) => {
         let valA = a[sortProp.value]
         let valB = b[sortProp.value]
-        
+
         // 字符串比较
         if (typeof valA === 'string') {
           valA = valA.localeCompare ? valA : String(valA)
           valB = valB.localeCompare ? valB : String(valB)
-          return sortOrder.value === 'ascending' 
-            ? valA.localeCompare(valB) 
+          return sortOrder.value === 'ascending'
+            ? valA.localeCompare(valB)
             : valB.localeCompare(valA)
         }
-        
+
         // 数字比较
-        return sortOrder.value === 'ascending' 
-          ? valA - valB 
+        return sortOrder.value === 'ascending'
+          ? valA - valB
           : valB - valA
       })
-      
+
       return data
     })
 

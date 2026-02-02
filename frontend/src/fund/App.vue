@@ -119,7 +119,7 @@ export default {
       filters.sortOrder = 'asc'
       filters.isFeeder = ''
       viewMode.value = 'default'
-      
+
       if (newType === 'exchange') {
         filters.fundType = '场内'
         filters.category = ''
@@ -130,13 +130,13 @@ export default {
         filters.currency = '人民币'
       }
       currentPage.value = 1
-      
+
       // 重新加载筛选选项
       const fundTypeParam = newType === 'exchange' ? '场内' : 'LOF,场外'
       fetchFilterOptions(fundTypeParam).then(() => {
         updateFilters(filters)
       })
-      
+
       fetchFunds(props.pageType)
     }, { immediate: false })
 
@@ -153,7 +153,7 @@ export default {
       currentPage.value = 1
       viewMode.value = 'default'
       resetAndFetch(props.pageType)
-      
+
       // 重置后同步筛选选项
       const fundTypeParam = props.pageType === 'exchange' ? '场内' : 'LOF,场外'
       fetchFilterOptions(fundTypeParam).then(() => {
@@ -203,13 +203,13 @@ export default {
         filters.category = 'A'
         filters.currency = '人民币'
       }
-      
+
       // 根据页面类型加载对应的筛选选项
       const fundTypeParam = props.pageType === 'exchange' ? '场内' : 'LOF,场外'
       fetchFilterOptions(fundTypeParam).then(() => {
         updateFilters(filters)
       })
-      
+
       fetchFunds(props.pageType)
     })
 
@@ -244,6 +244,7 @@ export default {
   border-radius: 12px;
   padding: 24px;
   box-shadow: 0 1px 3px rgba(0, 0, 0, 0.1);
+  max-width: 100%;
 }
 
 .page-header {

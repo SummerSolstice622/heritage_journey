@@ -1,13 +1,16 @@
 """
 测试电影管理器
 """
+
 import asyncio
 import os
 import sys
 
-sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))))
+sys.path.insert(
+    0, os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+)  # noqa: E402
 
-from movie.manager import get_movie_manager
+from movie.manager import get_movie_manager  # noqa: E402
 
 
 async def test_search_movies():

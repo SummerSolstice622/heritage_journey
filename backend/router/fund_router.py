@@ -2,6 +2,7 @@
 基金相关 API 路由
 所有路由以 /fund 为前缀
 """
+
 import tempfile
 from typing import Optional
 
@@ -9,18 +10,19 @@ from fastapi import APIRouter, HTTPException, Query
 from fastapi.responses import FileResponse
 from pydantic import BaseModel
 
-from backend.fund.utils.excel_exporter import export_funds_to_excel
-from backend.fund.core.exceptions import (FundAPIError, FundException,
-                                      FundNotFoundError)
+from backend.fund.core.exceptions import FundAPIError, FundException, FundNotFoundError
+from backend.fund.db.base import FundHolding, HoldingSnapshot
+from backend.fund.db.sqlite_db import get_holding_db, get_snapshot_db
 from backend.fund.manager import get_manager
+from backend.fund.utils.excel_exporter import export_funds_to_excel
+from backend.fund.utils.return_calculator import (
+    calculate_multiple_funds_return as batch_calculate_period_return,
+)
 from backend.fund.utils.return_calculator import (
     calculate_period_return,
-    calculate_multiple_funds_return as batch_calculate_period_return,
+    get_month_date_range,
     get_year_date_range,
-    get_month_date_range
 )
-from backend.fund.db.sqlite_db import get_holding_db, get_snapshot_db
-from backend.fund.db.base import FundHolding, HoldingSnapshot
 
 router = APIRouter(prefix="/fund", tags=["基金管理"])
 
@@ -31,6 +33,7 @@ snapshot_db = get_snapshot_db()
 
 class HoldingCreate(BaseModel):
     """创建持有基金请求"""
+
     fund_code: str
     fund_name: str = ""
     shares: float
@@ -40,6 +43,7 @@ class HoldingCreate(BaseModel):
 
 class HoldingUpdate(BaseModel):
     """更新持有基金请求"""
+
     fund_name: Optional[str] = None
     shares: Optional[float] = None
     cost_price: Optional[float] = None
@@ -71,24 +75,32 @@ async def get_funds(
         manager = await get_manager()
 
         # 解析逗号分隔的列表
-        index_names_list = [x.strip() for x in index_names.split(",") if x.strip()] if index_names else None
+        index_names_list = (
+            [x.strip() for x in index_names.split(",") if x.strip()]
+            if index_names
+            else None
+        )
         # 单选值转为列表（fund_type 可能是逗号分隔）
-        fund_types_list = [t.strip() for t in fund_type.split(",") if t.strip()] if fund_type else None
+        fund_types_list = (
+            [t.strip() for t in fund_type.split(",") if t.strip()]
+            if fund_type
+            else None
+        )
         categories_list = [category.strip()] if category else None
         currencies_list = [currency.strip()] if currency else None
-        
+
         # 解析 is_feeder 参数
         is_feeder_bool = None
-        if is_feeder.lower() == 'true':
+        if is_feeder.lower() == "true":
             is_feeder_bool = True
-        elif is_feeder.lower() == 'false':
+        elif is_feeder.lower() == "false":
             is_feeder_bool = False
 
         # 解析 is_qdii 参数
         is_qdii_bool = None
-        if is_qdii.lower() == 'true':
+        if is_qdii.lower() == "true":
             is_qdii_bool = True
-        elif is_qdii.lower() == 'false':
+        elif is_qdii.lower() == "false":
             is_qdii_bool = False
 
         result = await manager.get_funds(
@@ -175,12 +187,9 @@ async def get_funds_period_return_batch(
         codes = [c.strip() for c in fund_codes.split(",") if c.strip()]
         if not codes:
             raise HTTPException(status_code=400, detail="基金代码不能为空")
-        
+
         results = await batch_calculate_period_return(codes, start_date, end_date)
-        return {
-            "success": True,
-            "data": results
-        }
+        return {"success": True, "data": results}
     except Exception as e:
         raise HTTPException(status_code=500, detail=f"计算收益率失败: {str(e)}")
 
@@ -194,7 +203,7 @@ async def get_fund_year_return(
     try:
         start_date, end_date = get_year_date_range(year)
         result = await calculate_period_return(fund_code, start_date, end_date)
-        result['year'] = year
+        result["year"] = year
         return result
     except Exception as e:
         raise HTTPException(status_code=500, detail=f"计算收益率失败: {str(e)}")
@@ -210,8 +219,8 @@ async def get_fund_month_return(
     try:
         start_date, end_date = get_month_date_range(year, month)
         result = await calculate_period_return(fund_code, start_date, end_date)
-        result['year'] = year
-        result['month'] = month
+        result["year"] = year
+        result["month"] = month
         return result
     except Exception as e:
         raise HTTPException(status_code=500, detail=f"计算收益率失败: {str(e)}")
@@ -220,19 +229,21 @@ async def get_fund_month_return(
 @router.get("/filter-options")
 async def get_filter_options(
     fund_type: str = Query("", description="基金类型，用于过滤可用指数"),
-    is_qdii: str = Query("", description="是否QDII (true/false/空)")
+    is_qdii: str = Query("", description="是否QDII (true/false/空)"),
 ):
     """获取筛选选项"""
     manager = await get_manager()
 
     # 解析 is_qdii 参数
     is_qdii_bool = None
-    if is_qdii.lower() == 'true':
+    if is_qdii.lower() == "true":
         is_qdii_bool = True
-    elif is_qdii.lower() == 'false':
+    elif is_qdii.lower() == "false":
         is_qdii_bool = False
 
-    options = await manager.get_filter_options(fund_type=fund_type, is_qdii=is_qdii_bool)
+    options = await manager.get_filter_options(
+        fund_type=fund_type, is_qdii=is_qdii_bool
+    )
 
     return {
         "success": True,
@@ -259,13 +270,19 @@ async def get_linked_filter_options(
 
     # 解析参数
     is_qdii_bool = None
-    if is_qdii.lower() == 'true':
+    if is_qdii.lower() == "true":
         is_qdii_bool = True
-    elif is_qdii.lower() == 'false':
+    elif is_qdii.lower() == "false":
         is_qdii_bool = False
 
-    index_names_list = [x.strip() for x in index_names.split(",") if x.strip()] if index_names else None
-    fund_types_list = [t.strip() for t in fund_type.split(",") if t.strip()] if fund_type else None
+    index_names_list = (
+        [x.strip() for x in index_names.split(",") if x.strip()]
+        if index_names
+        else None
+    )
+    fund_types_list = (
+        [t.strip() for t in fund_type.split(",") if t.strip()] if fund_type else None
+    )
 
     options = await manager.get_linked_filter_options(
         is_qdii=is_qdii_bool,
@@ -292,16 +309,22 @@ async def get_available_categories(
 ):
     """获取可用的份额类别（动态联动）"""
     manager = await get_manager()
-    
-    index_names_list = [x.strip() for x in index_names.split(",") if x.strip()] if index_names else None
-    fund_types_list = [t.strip() for t in fund_type.split(",") if t.strip()] if fund_type else None
-    
+
+    index_names_list = (
+        [x.strip() for x in index_names.split(",") if x.strip()]
+        if index_names
+        else None
+    )
+    fund_types_list = (
+        [t.strip() for t in fund_type.split(",") if t.strip()] if fund_type else None
+    )
+
     categories = await manager.get_available_categories(
         index_names=index_names_list,
         fund_types=fund_types_list,
-        currency=currency if currency else None
+        currency=currency if currency else None,
     )
-    
+
     return {"success": True, "categories": categories}
 
 
@@ -313,16 +336,22 @@ async def get_available_currencies(
 ):
     """获取可用的货币类型（动态联动）"""
     manager = await get_manager()
-    
-    index_names_list = [x.strip() for x in index_names.split(",") if x.strip()] if index_names else None
-    fund_types_list = [t.strip() for t in fund_type.split(",") if t.strip()] if fund_type else None
-    
+
+    index_names_list = (
+        [x.strip() for x in index_names.split(",") if x.strip()]
+        if index_names
+        else None
+    )
+    fund_types_list = (
+        [t.strip() for t in fund_type.split(",") if t.strip()] if fund_type else None
+    )
+
     currencies = await manager.get_available_currencies(
         index_names=index_names_list,
         fund_types=fund_types_list,
-        category=category if category else None
+        category=category if category else None,
     )
-    
+
     return {"success": True, "currencies": currencies}
 
 
@@ -342,17 +371,25 @@ async def export_funds(
         manager = await get_manager()
 
         # 解析逗号分隔的列表
-        index_names_list = [x.strip() for x in index_names.split(",") if x.strip()] if index_names else None
+        index_names_list = (
+            [x.strip() for x in index_names.split(",") if x.strip()]
+            if index_names
+            else None
+        )
         # 单选值转为列表
-        fund_types_list = [t.strip() for t in fund_type.split(",") if t.strip()] if fund_type else None
+        fund_types_list = (
+            [t.strip() for t in fund_type.split(",") if t.strip()]
+            if fund_type
+            else None
+        )
         categories_list = [category.strip()] if category else None
         currencies_list = [currency.strip()] if currency else None
-        
+
         # 解析 is_feeder 参数
         is_feeder_bool = None
-        if is_feeder.lower() == 'true':
+        if is_feeder.lower() == "true":
             is_feeder_bool = True
-        elif is_feeder.lower() == 'false':
+        elif is_feeder.lower() == "false":
             is_feeder_bool = False
 
         result = await manager.get_funds(
@@ -380,11 +417,12 @@ async def export_funds(
         return FileResponse(
             tmp_path,
             filename="fund_list.xlsx",
-            media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+            media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
         )
     except Exception as e:
         # 如果发生错误，删除临时文件并报错
         import traceback
+
         traceback.print_exc()
         raise HTTPException(status_code=500, detail=f"导出失败: {str(e)}")
 
@@ -397,7 +435,7 @@ async def get_holdings():
     """获取所有持有基金列表"""
     try:
         holdings = holding_db.get_all_holdings()
-        
+
         # 获取最新净值信息
         manager = await get_manager()
         result = []
@@ -406,31 +444,37 @@ async def get_holdings():
             # 尝试获取最新净值
             try:
                 nav_result = await manager.get_fund_nav(h.fund_code)
-                holding_dict['last_nav'] = nav_result.get('last_nav')
-                holding_dict['last_nav_date'] = nav_result.get('last_nav_date')
-                holding_dict['returns'] = nav_result.get('returns', {})
+                holding_dict["last_nav"] = nav_result.get("last_nav")
+                holding_dict["last_nav_date"] = nav_result.get("last_nav_date")
+                holding_dict["returns"] = nav_result.get("returns", {})
                 # 计算市值和盈亏
-                if holding_dict['last_nav']:
-                    holding_dict['current_value'] = holding_dict['last_nav'] * h.shares
-                    holding_dict['cost_value'] = h.cost_price * h.shares
-                    holding_dict['profit'] = holding_dict['current_value'] - holding_dict['cost_value']
-                    holding_dict['profit_rate'] = (holding_dict['profit'] / holding_dict['cost_value'] * 100) if holding_dict['cost_value'] > 0 else 0
-            except:
-                holding_dict['last_nav'] = None
-                holding_dict['last_nav_date'] = None
-                holding_dict['returns'] = {}
-                holding_dict['current_value'] = 0
-                holding_dict['profit'] = 0
-                holding_dict['profit_rate'] = 0
-            
+                if holding_dict["last_nav"]:
+                    holding_dict["current_value"] = holding_dict["last_nav"] * h.shares
+                    holding_dict["cost_value"] = h.cost_price * h.shares
+                    holding_dict["profit"] = (
+                        holding_dict["current_value"] - holding_dict["cost_value"]
+                    )
+                    holding_dict["profit_rate"] = (
+                        (holding_dict["profit"] / holding_dict["cost_value"] * 100)
+                        if holding_dict["cost_value"] > 0
+                        else 0
+                    )
+            except Exception:  # noqa: E722
+                holding_dict["last_nav"] = None
+                holding_dict["last_nav_date"] = None
+                holding_dict["returns"] = {}
+                holding_dict["current_value"] = 0
+                holding_dict["profit"] = 0
+                holding_dict["profit_rate"] = 0
+
             result.append(holding_dict)
-        
+
         # 计算汇总
-        total_value = sum(h.get('current_value', 0) or 0 for h in result)
-        total_cost = sum(h.get('cost_value', 0) or 0 for h in result)
+        total_value = sum(h.get("current_value", 0) or 0 for h in result)
+        total_cost = sum(h.get("cost_value", 0) or 0 for h in result)
         total_profit = total_value - total_cost
         total_profit_rate = (total_profit / total_cost * 100) if total_cost > 0 else 0
-        
+
         return {
             "success": True,
             "data": result,
@@ -438,8 +482,8 @@ async def get_holdings():
                 "total_value": round(total_value, 2),
                 "total_cost": round(total_cost, 2),
                 "total_profit": round(total_profit, 2),
-                "total_profit_rate": round(total_profit_rate, 2)
-            }
+                "total_profit_rate": round(total_profit_rate, 2),
+            },
         }
     except Exception as e:
         raise HTTPException(status_code=500, detail=f"获取持有基金失败: {str(e)}")
@@ -453,25 +497,25 @@ async def add_holding(request: HoldingCreate):
         existing = holding_db.get_holding_by_code(request.fund_code)
         if existing:
             raise HTTPException(status_code=400, detail="该基金已在持有列表中")
-        
+
         # 如果没有提供基金名称，从缓存获取
         fund_name = request.fund_name
         if not fund_name:
             manager = await get_manager()
             try:
                 nav_result = await manager.get_fund_nav(request.fund_code)
-                fund_name = nav_result.get('name', request.fund_code)
-            except:
+                fund_name = nav_result.get("name", request.fund_code)
+            except Exception:  # noqa: E722
                 fund_name = request.fund_code
-        
+
         holding = FundHolding(
             fund_code=request.fund_code,
             fund_name=fund_name,
             shares=request.shares,
             cost_price=request.cost_price,
-            purchase_date=request.purchase_date
+            purchase_date=request.purchase_date,
         )
-        
+
         holding_id = holding_db.add_holding(holding)
         return {"success": True, "id": holding_id, "message": "添加成功"}
     except HTTPException:
@@ -528,15 +572,12 @@ def delete_holding(fund_code: str):
 @router.get("/holdings/snapshots")
 def get_holding_snapshots(
     start_date: str = Query("", description="开始日期"),
-    end_date: str = Query("", description="结束日期")
+    end_date: str = Query("", description="结束日期"),
 ):
     """获取持仓快照（用于折线图）"""
     try:
         snapshots = snapshot_db.get_snapshots(start_date, end_date)
-        return {
-            "success": True,
-            "data": [s.to_dict() for s in snapshots]
-        }
+        return {"success": True, "data": [s.to_dict() for s in snapshots]}
     except Exception as e:
         raise HTTPException(status_code=500, detail=f"获取快照失败: {str(e)}")
 
@@ -559,10 +600,10 @@ async def save_holding_snapshot():
             total_cost += h.cost_price * h.shares
             try:
                 nav_result = await manager.get_fund_nav(h.fund_code)
-                last_nav = nav_result.get('last_nav')
+                last_nav = nav_result.get("last_nav")
                 if last_nav:
                     total_value += last_nav * h.shares
-            except:
+            except Exception:  # noqa: E722
                 pass
 
         profit = total_value - total_cost
@@ -570,20 +611,21 @@ async def save_holding_snapshot():
 
         # 保存快照
         from datetime import date
+
         today = date.today().isoformat()
         snapshot = HoldingSnapshot(
             date=today,
             total_value=round(total_value, 2),
             total_cost=round(total_cost, 2),
             profit=round(profit, 2),
-            profit_rate=round(profit_rate, 2)
+            profit_rate=round(profit_rate, 2),
         )
         snapshot_db.save_snapshot(snapshot)
 
         return {
             "success": True,
             "message": f"快照保存成功: {today}",
-            "data": snapshot.to_dict()
+            "data": snapshot.to_dict(),
         }
     except Exception as e:
         raise HTTPException(status_code=500, detail=f"保存快照失败: {str(e)}")
@@ -602,9 +644,9 @@ def get_daily_change():
                     "last_date": None,
                     "prev_date": None,
                     "last_value": None,
-                    "prev_value": None
+                    "prev_value": None,
                 },
-                "message": "快照数据不足，无法计算日涨幅"
+                "message": "快照数据不足，无法计算日涨幅",
             }
 
         # 按日期排序
@@ -615,7 +657,9 @@ def get_daily_change():
         # 计算日涨幅和日盈亏
         last_value = last_snapshot.total_value
         prev_value = prev_snapshot.total_value
-        daily_change = ((last_value - prev_value) / prev_value * 100) if prev_value > 0 else 0
+        daily_change = (
+            ((last_value - prev_value) / prev_value * 100) if prev_value > 0 else 0
+        )
         daily_profit = last_value - prev_value
 
         return {
@@ -626,8 +670,8 @@ def get_daily_change():
                 "last_date": last_snapshot.date,
                 "prev_date": prev_snapshot.date,
                 "last_value": last_value,
-                "prev_value": prev_value
-            }
+                "prev_value": prev_value,
+            },
         }
     except Exception as e:
         raise HTTPException(status_code=500, detail=f"计算日涨幅失败: {str(e)}")

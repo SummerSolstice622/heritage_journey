@@ -1,6 +1,7 @@
 """
 基金数据模型定义
 """
+
 from dataclasses import dataclass, field
 from datetime import datetime
 from typing import List, Optional
@@ -9,21 +10,22 @@ from typing import List, Optional
 @dataclass
 class NetWorth:
     """基金净值记录"""
-    date: str = ""           # 日期
-    nav: float = 0.0         # 单位净值
-    ac_nav: float = 0.0      # 累计净值
+
+    date: str = ""  # 日期
+    nav: float = 0.0  # 单位净值
+    ac_nav: float = 0.0  # 累计净值
     equity_return: float = 0.0  # 日增长率
     unit_money: float = 0.0  # 万份收益（货币基金）/ 分红金额
 
     @classmethod
-    def from_dict(cls, data: dict) -> 'NetWorth':
+    def from_dict(cls, data: dict) -> "NetWorth":
         """从字典创建 NetWorth"""
         return cls(
-            date=data.get('date', ''),
-            nav=data.get('nav', 0.0),
-            ac_nav=data.get('ac_nav', 0.0),
-            equity_return=data.get('equity_return', 0.0),
-            unit_money=data.get('unit_money', 0.0)
+            date=data.get("date", ""),
+            nav=data.get("nav", 0.0),
+            ac_nav=data.get("ac_nav", 0.0),
+            equity_return=data.get("equity_return", 0.0),
+            unit_money=data.get("unit_money", 0.0),
         )
 
 
@@ -37,30 +39,31 @@ class Fund:
     - 计算字段（通过 builder 计算）
     - 详情信息（从 get_fund_detail 获取）
     """
+
     # === 基础信息（从第一个接口获取）===
-    code: str = ""                       # 基金代码
-    name: str = ""                       # 基金名称
-    type_: str = ""                      # 基金类型（原始）
-    pinyin_full: str = ""                # 拼音全称
-    pinyin_short: str = ""               # 拼音简称
+    code: str = ""  # 基金代码
+    name: str = ""  # 基金名称
+    type_: str = ""  # 基金类型（原始）
+    pinyin_full: str = ""  # 拼音全称
+    pinyin_short: str = ""  # 拼音简称
 
     # === 计算字段（通过 builder 计算）===
-    is_qdii: bool = False                # 是否 QDII
-    fund_type: str = "其他"              # 场内/场外/LOF/其他
-    product_type: str = ""               # 指数型/股票型
-    share_class: str = ""                # 份额类别 (A/C/E/I)
-    index_name: str = ""                 # 跟踪指数名称
-    currency: str = "人民币"              # 份额货币 (人民币/美元)
-    is_feeder: bool = False              # 是否联接基金（名称包含"联接"）
+    is_qdii: bool = False  # 是否 QDII
+    fund_type: str = "其他"  # 场内/场外/LOF/其他
+    product_type: str = ""  # 指数型/股票型
+    share_class: str = ""  # 份额类别 (A/C/E/I)
+    index_name: str = ""  # 跟踪指数名称
+    currency: str = "人民币"  # 份额货币 (人民币/美元)
+    is_feeder: bool = False  # 是否联接基金（名称包含"联接"）
 
     # === 详情信息（从第二个接口获取）===
-    fund_rate: Optional[float] = None    # 基金费率
-    establish_date: Optional[str] = None # 成立时间
-    return_1y: Optional[float] = None    # 近1年收益率
-    return_6m: Optional[float] = None    # 近6月收益率
-    return_3m: Optional[float] = None    # 近3月收益率
-    return_1m: Optional[float] = None    # 近1月收益率
-    last_nav: Optional[float] = None     # 最新净值
+    fund_rate: Optional[float] = None  # 基金费率
+    establish_date: Optional[str] = None  # 成立时间
+    return_1y: Optional[float] = None  # 近1年收益率
+    return_6m: Optional[float] = None  # 近6月收益率
+    return_3m: Optional[float] = None  # 近3月收益率
+    return_1m: Optional[float] = None  # 近1月收益率
+    last_nav: Optional[float] = None  # 最新净值
     last_nav_date: Optional[str] = None  # 最新净值日期
 
     # === 净值列表 ===
@@ -88,7 +91,7 @@ class Fund:
                 "3m": self.return_3m,
                 "6m": self.return_6m,
                 "1y": self.return_1y,
-            }
+            },
         }
 
     @property

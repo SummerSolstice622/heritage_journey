@@ -63,8 +63,8 @@
             <el-statistic title="将更新" :value="importSummary.to_update" />
           </el-col>
           <el-col :span="8">
-            <el-statistic 
-              title="将删除" 
+            <el-statistic
+              title="将删除"
               :value="importMode === 'full' ? importSummary.to_delete : 0"
               :class="{ 'disabled-stat': importMode === 'incremental' }"
             />
@@ -95,9 +95,9 @@
             </el-table>
           </el-collapse-item>
 
-          <el-collapse-item 
-            title="将删除的遗产（点击展开）" 
-            name="delete" 
+          <el-collapse-item
+            title="将删除的遗产（点击展开）"
+            name="delete"
             v-if="importDeletions.length && importMode === 'full'"
           >
             <el-table :data="importDeletions" max-height="200" size="small">
@@ -231,8 +231,8 @@ export default {
           add_unique_numbers: importAdditions.value.map(a => a.unique_number),
           update_unique_numbers: importUpdates.value.map(u => u.unique_number),
           // 增量模式不删除
-          delete_unique_numbers: importMode.value === 'full' 
-            ? importDeletions.value.map(d => d.unique_number) 
+          delete_unique_numbers: importMode.value === 'full'
+            ? importDeletions.value.map(d => d.unique_number)
             : []
         }
 

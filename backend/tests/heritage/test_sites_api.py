@@ -2,20 +2,39 @@
 Test cases for heritage /sites API endpoint - 100 test cases
 Each test sends ALL 10 parameters and verifies the response matches
 """
-import pytest
+
 from itertools import product
 
+import pytest
 
 # ============ Test Data from life_track.db ============
 
 # Countries (Chinese)
-COUNTRIES = ["中国", "法国", "德国", "希腊", "意大利", "西班牙", "日本", "巴西", "印度", "澳大利亚"]
+COUNTRIES = [
+    "中国",
+    "法国",
+    "德国",
+    "希腊",
+    "意大利",
+    "西班牙",
+    "日本",
+    "巴西",
+    "印度",
+    "澳大利亚",
+]
 
 # Map Chinese to database values
 COUNTRY_TO_DB = {
-    "中国": "China", "法国": "France", "德国": "Germany", "希腊": "Greece",
-    "意大利": "Italy", "西班牙": "Spain", "日本": "Japan", "巴西": "Brazil",
-    "印度": "India", "澳大利亚": "Australia"
+    "中国": "China",
+    "法国": "France",
+    "德国": "Germany",
+    "希腊": "Greece",
+    "意大利": "Italy",
+    "西班牙": "Spain",
+    "日本": "Japan",
+    "巴西": "Brazil",
+    "印度": "India",
+    "澳大利亚": "Australia",
 }
 
 # Categories
@@ -50,18 +69,20 @@ def generate_test_cases():
     """Generate 100 test cases with all 10 parameters"""
     cases = []
     # Generate all combinations
-    all_combinations = list(product(
-        COUNTRIES,      # country
-        CATEGORIES,     # category
-        YEARS,          # date_inscribed
-        SEARCH_KEYWORDS, # search
-        PAGES,          # page
-        LIMITS,         # limit
-        VISITED_VALUES, # visited
-        VISIT_YEARS,    # visit_year
-        TRANSBOUNDARY_VALUES,  # transboundary
-        DANGER_VALUES   # danger
-    ))
+    all_combinations = list(
+        product(
+            COUNTRIES,  # country
+            CATEGORIES,  # category
+            YEARS,  # date_inscribed
+            SEARCH_KEYWORDS,  # search
+            PAGES,  # page
+            LIMITS,  # limit
+            VISITED_VALUES,  # visited
+            VISIT_YEARS,  # visit_year
+            TRANSBOUNDARY_VALUES,  # transboundary
+            DANGER_VALUES,  # danger
+        )
+    )
 
     # Take first 100 combinations
     for i, case in enumerate(all_combinations[:100]):
@@ -78,7 +99,18 @@ class TestAllParams:
     @pytest.mark.parametrize("test_id,params", TEST_CASES)
     def test_all_10_params(self, client, test_id, params):
         """Test 1-100: Verify all 10 parameters are correctly applied"""
-        country, category, date_inscribed, search, page, limit, visited, visit_year, transboundary, danger = params
+        (
+            country,
+            category,
+            date_inscribed,
+            search,
+            page,
+            limit,
+            visited,
+            visit_year,
+            transboundary,
+            danger,
+        ) = params
 
         # Convert Chinese country name to database value
         search_country = COUNTRY_TO_DB.get(country, country)
@@ -92,7 +124,7 @@ class TestAllParams:
             "page": page,
             "limit": limit,
             "visited": visited,
-            "visit_year": visit_year
+            "visit_year": visit_year,
         }
         # Only add if not None
         if transboundary is not None:
@@ -101,7 +133,9 @@ class TestAllParams:
             params["danger"] = danger
 
         response = client.get("/heritage/sites", params=params)
-        assert response.status_code == 200, f"Test {test_id}: HTTP {response.status_code}"
+        assert (
+            response.status_code == 200
+        ), f"Test {test_id}: HTTP {response.status_code}"
         data = response.json()
         assert data["success"] is True, f"Test {test_id}: success=False"
 
@@ -112,22 +146,30 @@ class TestAllParams:
 
         # 1. Verify country
         for site in sites:
-            countries = [c.strip() for c in site["country_en"].split(',')]
-            assert search_country in countries, f"Test {test_id}: country mismatch, got {countries}"
+            countries = [c.strip() for c in site["country_en"].split(",")]
+            assert (
+                search_country in countries
+            ), f"Test {test_id}: country mismatch, got {countries}"
 
         # 2. Verify category
         for site in sites:
             if category == "C":
-                assert site["category"] == "C" or "/" in site["category"], f"Test {test_id}: category mismatch"
+                assert (
+                    site["category"] == "C" or "/" in site["category"]
+                ), f"Test {test_id}: category mismatch"
             elif category == "N":
-                assert site["category"] == "N" or "/" in site["category"], f"Test {test_id}: category mismatch"
+                assert (
+                    site["category"] == "N" or "/" in site["category"]
+                ), f"Test {test_id}: category mismatch"
             elif category == "C/N":
                 assert "/" in site["category"], f"Test {test_id}: category mismatch"
 
         # 3. Verify date_inscribed
         for site in sites:
             if site["date_inscribed"]:
-                assert str(site["date_inscribed"]) == date_inscribed, f"Test {test_id}: date_inscribed mismatch"
+                assert (
+                    str(site["date_inscribed"]) == date_inscribed
+                ), f"Test {test_id}: date_inscribed mismatch"
 
         # 4. Verify search keyword
         for site in sites:
@@ -143,19 +185,23 @@ class TestAllParams:
 
         # 7. Verify visited
         if visited:
-            visited_sites = [s for s in sites if s["visit_date"] is not None]
+            [s for s in sites if s["visit_date"] is not None]
             # At least some should have visit_date
 
         # 8. Verify visit_year
         if visit_year:
             for site in sites:
                 if site["visit_date"]:
-                    assert visit_year in site["visit_date"], f"Test {test_id}: visit_year mismatch"
+                    assert (
+                        visit_year in site["visit_date"]
+                    ), f"Test {test_id}: visit_year mismatch"
 
         # 9. Verify transboundary
         if transboundary is True:
             for site in sites:
-                assert site["is_transboundary"] is True, f"Test {test_id}: transboundary mismatch"
+                assert (
+                    site["is_transboundary"] is True
+                ), f"Test {test_id}: transboundary mismatch"
 
         # 10. Verify danger
         if danger is True:
