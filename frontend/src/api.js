@@ -192,5 +192,47 @@ export const movieAPI = {
   // 获取电影详情
   getMovieDetail(tmdbId) {
     return api.get(`/movie/records/${tmdbId}`)
+  },
+
+  // 更新观影日期
+  updateWatchedDate(tmdbId, oldDate, newDate) {
+    return api.put(`/movie/records/${tmdbId}/date`, { watched_date: newDate }, {
+      params: { old_date: oldDate }
+    })
+  },
+
+  // 删除观影记录
+  deleteRecord(tmdbId, watchedDate) {
+    return api.delete(`/movie/records/${tmdbId}`, {
+      params: { watched_date: watchedDate }
+    })
+  },
+
+  // 添加观影记录
+  addRecord(tmdbId, watchedDate, rating = null, review = '') {
+    return api.post('/movie/records', {
+      tmdb_id: tmdbId,
+      watched_date: watchedDate,
+      rating,
+      review
+    })
+  },
+
+  // 搜索TMDB电影
+  searchMovies(query) {
+    return api.get('/movie/search', { params: { query } })
+  },
+
+  // 从TMDB添加电影
+  addMovieFromTmdb(tmdbId) {
+    return api.post(`/movie/movies/${tmdbId}/add`)
+  },
+
+  // 导出观影记录
+  exportRecords(params = {}) {
+    return api.get('/movie/export', {
+      params,
+      responseType: 'blob'
+    })
   }
 }

@@ -9,9 +9,17 @@
           class="poster"
           @error="handleImageError"
         />
+        <!-- 删除按钮 -->
+        <button class="delete-btn" @click.stop="handleDelete" title="删除观影记录">
+          <el-icon><Delete /></el-icon>
+        </button>
       </div>
       <div class="poster-placeholder" v-else>
         <el-icon size="48"><VideoCamera /></el-icon>
+        <!-- 删除按钮 -->
+        <button class="delete-btn" @click.stop="handleDelete" title="删除观影记录">
+          <el-icon><Delete /></el-icon>
+        </button>
       </div>
 
       <!-- 电影信息 -->
@@ -50,8 +58,9 @@
         <!-- 底部信息 -->
         <div class="movie-footer">
           <div class="watch-info">
-            <span class="watch-date">
+            <span class="watch-date clickable" @click="handleEditDate" title="点击修改日期">
               <el-icon><Clock /></el-icon> {{ formatDate(record.watched_date) }}
+              <el-icon class="edit-icon"><Edit /></el-icon>
             </span>
             <span class="personal-rating" v-if="record.rating">
               <el-icon><Star /></el-icon> 我的评分: {{ record.rating }}分
@@ -65,11 +74,11 @@
 
 <script>
 import { computed, ref } from 'vue'
-import { VideoCamera, Clock, Star } from '@element-plus/icons-vue'
+import { VideoCamera, Clock, Star, Edit, Delete } from '@element-plus/icons-vue'
 
 export default {
   name: 'MovieCard',
-  components: { VideoCamera, Clock, Star },
+  components: { VideoCamera, Clock, Star, Edit, Delete },
   props: {
     record: {
       type: Object,
@@ -80,7 +89,8 @@ export default {
       default: 100
     }
   },
-  setup(props) {
+  emits: ['edit-date', 'delete'],
+  setup(props, { emit }) {
     const imageError = ref(false)
     const isExpanded = ref(false)
 
@@ -138,13 +148,23 @@ export default {
       imageError.value = true
     }
 
+    const handleEditDate = () => {
+      emit('edit-date', props.record)
+    }
+
+    const handleDelete = () => {
+      emit('delete', props.record)
+    }
+
     return {
       displayOverview,
       shouldShowExpandBtn,
       isExpanded,
       toggleExpand,
       formatDate,
-      handleImageError
+      handleImageError,
+      handleEditDate,
+      handleDelete
     }
   }
 }
@@ -169,6 +189,7 @@ export default {
   height: 200px;
   overflow: hidden;
   background: #f0f0f0;
+  position: relative;
 }
 
 .poster {
@@ -185,6 +206,36 @@ export default {
   justify-content: center;
   background: #f0f0f0;
   color: #a0aec0;
+  position: relative;
+}
+
+.delete-btn {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  background: rgba(239, 68, 68, 0.9);
+  color: white;
+  border: none;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  opacity: 0;
+  transition: opacity 0.2s ease, transform 0.2s ease;
+  z-index: 10;
+}
+
+.poster-wrapper:hover .delete-btn,
+.poster-placeholder:hover .delete-btn {
+  opacity: 1;
+}
+
+.delete-btn:hover {
+  background: rgba(220, 38, 38, 1);
+  transform: scale(1.1);
 }
 
 .movie-info {
@@ -299,6 +350,26 @@ export default {
   gap: 4px;
   color: var(--success-color, #10b981);
   font-weight: 500;
+}
+
+.watch-date.clickable {
+  cursor: pointer;
+  transition: color 0.2s ease;
+}
+
+.watch-date.clickable:hover {
+  color: #059669;
+}
+
+.watch-date .edit-icon {
+  opacity: 0;
+  transition: opacity 0.2s ease;
+  font-size: 12px;
+  margin-left: 2px;
+}
+
+.watch-date.clickable:hover .edit-icon {
+  opacity: 1;
 }
 
 .personal-rating {

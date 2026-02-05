@@ -4,12 +4,15 @@ SQLite数据库实现
 
 import os
 import sqlite3
+from pathlib import Path
 from typing import Any, Dict, List, Optional, Tuple
 
 from .base import BaseMovieDB, MovieInfo
 
-# 从环境变量获取数据库路径
-DB_PATH = os.getenv("DB_PATH", "life_track.db")
+# 获取项目根目录（backend的父目录）
+PROJECT_ROOT = Path(__file__).parent.parent.parent.parent
+# 从环境变量获取数据库路径，默认使用项目根目录下的life_track.db
+DB_PATH = os.getenv("DB_PATH", str(PROJECT_ROOT / "life_track.db"))
 
 
 class SQLiteMovieDB(BaseMovieDB):
@@ -17,9 +20,17 @@ class SQLiteMovieDB(BaseMovieDB):
 
     def __init__(self, db_path: str = ""):
         self.db_path = db_path or DB_PATH
+        # 确保使用绝对路径
+        if not os.path.isabs(self.db_path):
+            self.db_path = str(PROJECT_ROOT / self.db_path)
 
     def _get_connection(self) -> sqlite3.Connection:
         """获取数据库连接"""
+        # 确保目录存在
+        db_dir = os.path.dirname(self.db_path)
+        if db_dir and not os.path.exists(db_dir):
+            os.makedirs(db_dir, exist_ok=True)
+
         conn = sqlite3.connect(self.db_path)
         conn.row_factory = sqlite3.Row
         return conn
@@ -333,8 +344,8 @@ class SQLiteMovieDB(BaseMovieDB):
                 INSERT OR REPLACE INTO movies_info (
                     tmdb_id, title, original_title, overview, release_date,
                     poster_path, backdrop_path, genres, vote_average, vote_count,
-                    runtime, tagline
-                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                    runtime
+                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
             """,
                 (
                     movie.tmdb_id,
@@ -348,7 +359,6 @@ class SQLiteMovieDB(BaseMovieDB):
                     movie.vote_average,
                     movie.vote_count,
                     movie.runtime,
-                    movie.tagline,
                 ),
             )
             conn.commit()
@@ -380,3 +390,36 @@ class SQLiteMovieDB(BaseMovieDB):
             cursor = conn.cursor()
             cursor.execute("SELECT 1 FROM movies_info WHERE tmdb_id = ?", (tmdb_id,))
             return cursor.fetchone() is not None
+
+    def update_watched_date(self, tmdb_id: int, old_date: str, new_date: str) -> bool:
+        """更新观影日期"""
+        with self._get_connection() as conn:
+            cursor = conn.cursor()
+            # 标准化日期格式（支持 / 和 - 分隔）
+            old_date_normalized = old_date.replace("/", "-")
+            cursor.execute(
+                """
+                UPDATE movie_records
+                SET watched_date = ?
+                WHERE tmdb_id = ? AND replace(watched_date, '/', '-') = ?
+            """,
+                (new_date, tmdb_id, old_date_normalized),
+            )
+            conn.commit()
+            return cursor.rowcount > 0
+
+    def delete_record(self, tmdb_id: int, watched_date: str) -> bool:
+        """删除观影记录（不删除电影信息）"""
+        with self._get_connection() as conn:
+            cursor = conn.cursor()
+            # 标准化日期格式
+            watched_date_normalized = watched_date.replace("/", "-")
+            cursor.execute(
+                """
+                DELETE FROM movie_records
+                WHERE tmdb_id = ? AND replace(watched_date, '/', '-') = ?
+            """,
+                (tmdb_id, watched_date_normalized),
+            )
+            conn.commit()
+            return cursor.rowcount > 0

@@ -98,3 +98,11 @@ class SupabaseMovieDB(BaseMovieDB):
     def movie_exists(self, tmdb_id: int) -> bool:
         """检查电影是否存在"""
         raise NotImplementedError("Supabase implementation not yet available")
+
+    def update_watched_date(self, tmdb_id: int, old_date: str, new_date: str) -> bool:
+        """更新观影日期"""
+        raise NotImplementedError("Supabase implementation not yet available")
+
+    def delete_record(self, tmdb_id: int, watched_date: str) -> bool:
+        """删除观影记录"""
+        raise NotImplementedError("Supabase implementation not yet available")

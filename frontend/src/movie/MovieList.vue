@@ -71,9 +71,17 @@
           </div>
         </div>
 
-        <!-- 结果统计 -->
+        <!-- 结果统计和操作按钮 -->
         <div class="result-bar">
           <span class="result-count">共 {{ pagination.total }} 部</span>
+          <div class="action-buttons">
+            <el-button type="success" @click="showAddMovieDialog" size="default">
+              <el-icon><Plus /></el-icon> 新增观影
+            </el-button>
+            <el-button type="primary" plain @click="handleExport" size="default" :loading="exporting">
+              <el-icon><Download /></el-icon> 导出Excel
+            </el-button>
+          </div>
         </div>
 
         <!-- 电影列表 -->
@@ -92,6 +100,8 @@
             v-for="record in records"
             :key="`${record.tmdb_id}-${record.watched_date}`"
             :record="record"
+            @edit-date="handleEditDate"
+            @delete="handleDeleteRecord"
           />
         </div>
 
@@ -107,19 +117,104 @@
         </div>
       </div>
     </main>
+
+    <!-- 编辑日期对话框 -->
+    <el-dialog v-model="editDateDialogVisible" title="修改观影日期" width="400px">
+      <div class="edit-date-form">
+        <p class="movie-name">{{ editingRecord?.title }}</p>
+        <el-date-picker
+          v-model="newWatchedDate"
+          type="date"
+          placeholder="选择观影日期"
+          format="YYYY-MM-DD"
+          value-format="YYYY-MM-DD"
+          style="width: 100%"
+        />
+      </div>
+      <template #footer>
+        <el-button @click="editDateDialogVisible = false">取消</el-button>
+        <el-button type="primary" @click="confirmEditDate" :loading="saving">确定</el-button>
+      </template>
+    </el-dialog>
+
+    <!-- 新增观影对话框 -->
+    <el-dialog v-model="addMovieDialogVisible" title="新增观影记录" width="600px">
+      <div class="add-movie-form">
+        <!-- 搜索电影 -->
+        <div class="search-section">
+          <el-input
+            v-model="searchQuery"
+            placeholder="搜索电影名称"
+            @keyup.enter="searchMovies"
+            clearable
+          >
+            <template #append>
+              <el-button @click="searchMovies" :loading="searching">
+                <el-icon><Search /></el-icon>
+              </el-button>
+            </template>
+          </el-input>
+        </div>
+
+        <!-- 搜索结果 -->
+        <div v-if="searchResults.length > 0" class="search-results">
+          <div
+            v-for="movie in searchResults"
+            :key="movie.id"
+            class="search-result-item"
+            :class="{ selected: selectedMovie?.id === movie.id }"
+            @click="selectMovie(movie)"
+          >
+            <img
+              v-if="movie.poster_path"
+              :src="`https://image.tmdb.org/t/p/w92${movie.poster_path}`"
+              class="result-poster"
+            />
+            <div v-else class="result-poster-placeholder">
+              <el-icon><VideoCamera /></el-icon>
+            </div>
+            <div class="result-info">
+              <div class="result-title">{{ movie.title }}</div>
+              <div class="result-original" v-if="movie.original_title !== movie.title">{{ movie.original_title }}</div>
+              <div class="result-meta">{{ movie.release_date?.substring(0, 4) || '未知年份' }}</div>
+            </div>
+          </div>
+        </div>
+
+        <!-- 选中的电影 -->
+        <div v-if="selectedMovie" class="selected-movie-section">
+          <h4>已选择: {{ selectedMovie.title }}</h4>
+          <el-date-picker
+            v-model="addWatchedDate"
+            type="date"
+            placeholder="选择观影日期"
+            format="YYYY-MM-DD"
+            value-format="YYYY-MM-DD"
+            style="width: 100%"
+          />
+        </div>
+      </div>
+      <template #footer>
+        <el-button @click="addMovieDialogVisible = false">取消</el-button>
+        <el-button type="primary" @click="confirmAddMovie" :loading="adding" :disabled="!selectedMovie || !addWatchedDate">
+          添加
+        </el-button>
+      </template>
+    </el-dialog>
   </div>
 </template>
 
 <script>
 import { ref, reactive, onMounted, watch } from 'vue'
-import { Search, Refresh } from '@element-plus/icons-vue'
+import { Search, Refresh, Plus, Download, VideoCamera } from '@element-plus/icons-vue'
+import { ElMessage, ElMessageBox } from 'element-plus'
 import MovieCard from './components/MovieCard.vue'
 import HeaderCard from '../components/HeaderCard.vue'
 import { movieAPI } from '../api.js'
 
 export default {
   name: 'MovieList',
-  components: { MovieCard, HeaderCard, Search, Refresh },
+  components: { MovieCard, HeaderCard, Search, Refresh, Plus, Download, VideoCamera },
   setup() {
     const loading = ref(false)
     const records = ref([])
@@ -173,6 +268,24 @@ export default {
       { value: 'vote_count_desc', label: '评分人数 ↓' },
       { value: 'vote_count_asc', label: '评分人数 ↑' }
     ]
+
+    // 编辑日期相关
+    const editDateDialogVisible = ref(false)
+    const editingRecord = ref(null)
+    const newWatchedDate = ref('')
+    const saving = ref(false)
+
+    // 新增电影相关
+    const addMovieDialogVisible = ref(false)
+    const searchQuery = ref('')
+    const searchResults = ref([])
+    const selectedMovie = ref(null)
+    const addWatchedDate = ref('')
+    const searching = ref(false)
+    const adding = ref(false)
+
+    // 导出相关
+    const exporting = ref(false)
 
     // 构建联动参数
     const buildFilterParams = () => {
@@ -366,6 +479,161 @@ export default {
       fetchRecords()
     })
 
+    // 编辑日期处理
+    const handleEditDate = (record) => {
+      editingRecord.value = record
+      newWatchedDate.value = record.watched_date.replace(/\//g, '-')
+      editDateDialogVisible.value = true
+    }
+
+    const confirmEditDate = async () => {
+      if (!newWatchedDate.value) {
+        ElMessage.warning('请选择日期')
+        return
+      }
+      saving.value = true
+      try {
+        const res = await movieAPI.updateWatchedDate(
+          editingRecord.value.tmdb_id,
+          editingRecord.value.watched_date,
+          newWatchedDate.value
+        )
+        if (res.data.success) {
+          ElMessage.success('更新成功')
+          editDateDialogVisible.value = false
+          fetchRecords()
+        }
+      } catch (error) {
+        console.error('更新日期失败:', error)
+        ElMessage.error('更新失败')
+      } finally {
+        saving.value = false
+      }
+    }
+
+    // 删除记录处理
+    const handleDeleteRecord = async (record) => {
+      try {
+        await ElMessageBox.confirm(
+          `确定删除「${record.title}」的观影记录吗？`,
+          '确认删除',
+          { type: 'warning' }
+        )
+        const res = await movieAPI.deleteRecord(record.tmdb_id, record.watched_date)
+        if (res.data.success) {
+          ElMessage.success('删除成功')
+          fetchRecords()
+          fetchStats()
+        }
+      } catch (error) {
+        if (error !== 'cancel') {
+          console.error('删除失败:', error)
+          ElMessage.error('删除失败')
+        }
+      }
+    }
+
+    // 新增电影处理
+    const showAddMovieDialog = () => {
+      searchQuery.value = ''
+      searchResults.value = []
+      selectedMovie.value = null
+      addWatchedDate.value = ''
+      addMovieDialogVisible.value = true
+    }
+
+    const searchMovies = async () => {
+      if (!searchQuery.value.trim()) return
+      searching.value = true
+      try {
+        const res = await movieAPI.searchMovies(searchQuery.value)
+        if (res.data.success) {
+          searchResults.value = res.data.data
+        }
+      } catch (error) {
+        console.error('搜索失败:', error)
+        ElMessage.error('搜索失败')
+      } finally {
+        searching.value = false
+      }
+    }
+
+    const selectMovie = (movie) => {
+      selectedMovie.value = movie
+    }
+
+    const confirmAddMovie = async () => {
+      if (!selectedMovie.value || !addWatchedDate.value) return
+      adding.value = true
+      try {
+        // 先添加电影信息
+        await movieAPI.addMovieFromTmdb(selectedMovie.value.id)
+        // 再添加观影记录
+        const res = await movieAPI.addRecord(selectedMovie.value.id, addWatchedDate.value)
+        if (res.data.success) {
+          ElMessage.success('添加成功')
+          addMovieDialogVisible.value = false
+          fetchRecords()
+          fetchStats()
+        }
+      } catch (error) {
+        console.error('添加失败:', error)
+        ElMessage.error(error.response?.data?.detail || '添加失败')
+      } finally {
+        adding.value = false
+      }
+    }
+
+    // 导出处理
+    const handleExport = async () => {
+      exporting.value = true
+      try {
+        let sortBy = filters.sort_by
+        let sortOrder = filters.sort_order
+        if (filters.sort_by.includes('_asc')) {
+          sortBy = filters.sort_by.replace('_asc', '')
+          sortOrder = 'asc'
+        } else if (filters.sort_by.includes('_desc')) {
+          sortBy = filters.sort_by.replace('_desc', '')
+          sortOrder = 'desc'
+        }
+
+        const params = {
+          year: filters.year || undefined,
+          month: filters.month || undefined,
+          decade: filters.decade || undefined,
+          rating_min: filters.rating_min || undefined,
+          rating_max: filters.rating_max || undefined,
+          vote_count_min: filters.vote_count_min || undefined,
+          search: filters.search || undefined,
+          sort_by: sortBy,
+          sort_order: sortOrder
+        }
+        const res = await movieAPI.exportRecords(params)
+
+        // 创建下载链接
+        const blob = new Blob([res.data], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' })
+        const url = window.URL.createObjectURL(blob)
+        const a = document.createElement('a')
+        a.href = url
+        let filename = '观影记录'
+        if (filters.year) filename += `_${filters.year}年`
+        if (filters.month) filename += `_${filters.month}月`
+        a.download = `${filename}.xlsx`
+        document.body.appendChild(a)
+        a.click()
+        document.body.removeChild(a)
+        window.URL.revokeObjectURL(url)
+
+        ElMessage.success('导出成功')
+      } catch (error) {
+        console.error('导出失败:', error)
+        ElMessage.error('导出失败')
+      } finally {
+        exporting.value = false
+      }
+    }
+
     return {
       loading,
       records,
@@ -390,7 +658,31 @@ export default {
       onRatingChange,
       clearRatingFilter,
       resetFilters,
-      fetchRecords
+      fetchRecords,
+      // 编辑日期
+      editDateDialogVisible,
+      editingRecord,
+      newWatchedDate,
+      saving,
+      handleEditDate,
+      confirmEditDate,
+      // 删除记录
+      handleDeleteRecord,
+      // 新增电影
+      addMovieDialogVisible,
+      searchQuery,
+      searchResults,
+      selectedMovie,
+      addWatchedDate,
+      searching,
+      adding,
+      showAddMovieDialog,
+      searchMovies,
+      selectMovie,
+      confirmAddMovie,
+      // 导出
+      exporting,
+      handleExport
     }
   }
 }
@@ -438,7 +730,7 @@ export default {
 
 .result-bar {
   display: flex;
-  justify-content: flex-end;
+  justify-content: space-between;
   align-items: center;
   margin-bottom: 16px;
 }
@@ -446,6 +738,11 @@ export default {
 .result-count {
   font-size: 14px;
   color: var(--light-text, #64748b);
+}
+
+.action-buttons {
+  display: flex;
+  gap: 10px;
 }
 
 .loading,
@@ -506,5 +803,108 @@ export default {
   flex: 1;
   display: flex;
   flex-direction: column;
+}
+
+/* 编辑日期对话框 */
+.edit-date-form {
+  text-align: center;
+}
+
+.edit-date-form .movie-name {
+  font-size: 16px;
+  font-weight: 600;
+  margin-bottom: 16px;
+  color: var(--dark-text, #1e293b);
+}
+
+/* 新增电影对话框 */
+.add-movie-form {
+  min-height: 300px;
+}
+
+.search-section {
+  margin-bottom: 16px;
+}
+
+.search-results {
+  max-height: 250px;
+  overflow-y: auto;
+  border: 1px solid var(--border-color, #e2e8f0);
+  border-radius: 8px;
+  margin-bottom: 16px;
+}
+
+.search-result-item {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px;
+  cursor: pointer;
+  transition: background-color 0.2s ease;
+  border-bottom: 1px solid var(--border-color, #e2e8f0);
+}
+
+.search-result-item:last-child {
+  border-bottom: none;
+}
+
+.search-result-item:hover {
+  background-color: #f1f5f9;
+}
+
+.search-result-item.selected {
+  background-color: #e0e7ff;
+  border-color: #6366f1;
+}
+
+.result-poster {
+  width: 46px;
+  height: 69px;
+  object-fit: cover;
+  border-radius: 4px;
+}
+
+.result-poster-placeholder {
+  width: 46px;
+  height: 69px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: #f0f0f0;
+  border-radius: 4px;
+  color: #a0aec0;
+}
+
+.result-info {
+  flex: 1;
+}
+
+.result-title {
+  font-weight: 600;
+  color: var(--dark-text, #1e293b);
+  margin-bottom: 2px;
+}
+
+.result-original {
+  font-size: 12px;
+  color: #718096;
+  margin-bottom: 2px;
+}
+
+.result-meta {
+  font-size: 12px;
+  color: #a0aec0;
+}
+
+.selected-movie-section {
+  padding: 16px;
+  background: #f8fafc;
+  border-radius: 8px;
+  margin-top: 16px;
+}
+
+.selected-movie-section h4 {
+  margin: 0 0 12px 0;
+  color: var(--dark-text, #1e293b);
 }
 </style>

@@ -23,7 +23,6 @@ class MovieInfo:
     vote_average: float = 0.0
     vote_count: int = 0
     runtime: int = 0
-    tagline: str = ""
 
     def to_dict(self) -> Dict[str, Any]:
         return {
@@ -38,7 +37,6 @@ class MovieInfo:
             "vote_average": self.vote_average,
             "vote_count": self.vote_count,
             "runtime": self.runtime,
-            "tagline": self.tagline,
         }
 
 
@@ -156,4 +154,14 @@ class BaseMovieDB(ABC):
     @abstractmethod
     def movie_exists(self, tmdb_id: int) -> bool:
         """检查电影是否存在"""
+        pass
+
+    @abstractmethod
+    def update_watched_date(self, tmdb_id: int, old_date: str, new_date: str) -> bool:
+        """更新观影日期"""
+        pass
+
+    @abstractmethod
+    def delete_record(self, tmdb_id: int, watched_date: str) -> bool:
+        """删除观影记录（不删除电影信息）"""
         pass
