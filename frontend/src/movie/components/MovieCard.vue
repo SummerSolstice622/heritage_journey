@@ -45,6 +45,9 @@
           <span class="badge badge-rating" v-if="record.vote_count > 0">
             <el-icon><Star /></el-icon> {{ record.vote_average.toFixed(1) }} ({{ record.vote_count }})
           </span>
+          <span class="badge badge-watch-count" v-if="record.watch_sequence && record.watch_sequence > 1">
+            <el-icon><VideoCamera /></el-icon> 第 {{ record.watch_sequence }} 次观看
+          </span>
         </div>
 
         <!-- 简介 -->
@@ -316,6 +319,11 @@ export default {
 .badge-rating {
   background: #fef3c7;
   color: #d97706;
+}
+
+.badge-watch-count {
+  background: #ddd6fe;
+  color: #7c3aed;
 }
 
 .movie-overview {

@@ -16,20 +16,39 @@ from dotenv import load_dotenv  # noqa: E402
 
 load_dotenv()
 
+# 全局 TMDB 客户端实例（单例模式）
+_tmdb_client: Optional[httpx.AsyncClient] = None
+
 
 class TMDBClient:
-    """TMDB API 客户端"""
+    """TMDB API 客户端（单例模式）"""
 
     BASE_URL = "https://api.tmdb.org/3"
 
     def __init__(self):
+        global _tmdb_client
         self.api_key = os.getenv("TMDB_KEY", "")
         self.read_token = os.getenv("TMDB_READ_TOKEN", "")
-        self.client = httpx.AsyncClient(timeout=30.0)
+
+        # 使用全局单例客户端，避免频繁创建销毁导致连接泄漏
+        if _tmdb_client is None:
+            _tmdb_client = httpx.AsyncClient(
+                timeout=30.0,
+                limits=httpx.Limits(max_connections=5, max_keepalive_connections=5),
+            )
+        self.client = _tmdb_client
 
     async def close(self):
-        """关闭客户端"""
-        await self.client.aclose()
+        """不关闭全局客户端（由应用程序关闭时统一处理）"""
+        pass
+
+    @staticmethod
+    async def close_global():
+        """关闭全局客户端（应在应用关闭时调用）"""
+        global _tmdb_client
+        if _tmdb_client is not None:
+            await _tmdb_client.aclose()
+            _tmdb_client = None
 
     def _get_headers(self) -> Dict[str, str]:
         """获取请求头"""
@@ -40,11 +59,20 @@ class TMDBClient:
 
     async def _get(self, url: str, params: Dict[str, Any] = None) -> Dict[str, Any]:
         """GET 请求"""
-        response = await self.client.get(
-            url, headers=self._get_headers(), params=params
-        )
-        response.raise_for_status()
-        return response.json()
+        try:
+            response = await self.client.get(
+                url, headers=self._get_headers(), params=params, timeout=30.0
+            )
+            response.raise_for_status()
+            return response.json()
+        except Exception as e:
+            # 添加更详细的错误信息，帮助调试
+            error_msg = f"Failed to request {url}: {str(e)}"
+            if "nodename nor servname provided" in str(e) or "ConnectError" in str(
+                type(e)
+            ):
+                error_msg += "\n[Network Error] Cannot connect to TMDB API. Please check your internet connection."
+            raise Exception(error_msg) from e
 
     async def get_movie_detail(
         self, movie_id: int, language: str = "zh-CN"
