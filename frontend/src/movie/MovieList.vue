@@ -16,32 +16,56 @@
         <!-- 过滤控件 -->
         <div class="filter-bar">
           <div class="filter-row">
-            <el-select v-model="filters.year" @change="onYearChange" placeholder="观看年份" clearable style="width: 130px">
-              <el-option v-for="year in years" :key="year" :label="String(year)" :value="year" />
-            </el-select>
-            <el-select v-model="filters.month" @change="onMonthChange" placeholder="观看月份" clearable style="width: 110px">
-              <el-option
-                v-for="m in monthOptions"
-                :key="m.value"
-                :label="m.label"
-                :value="m.value"
-                :disabled="months.length > 0 && !months.includes(m.value)"
+            <!-- 时间过滤：级联选择器 -->
+            <div class="filter-group">
+              <span class="filter-label">观影时间</span>
+              <el-cascader
+                v-model="dateFilterValue"
+                :options="dateFilterOptions"
+                :props="cascaderProps"
+                clearable
+                placeholder="选择年/月/日"
+                @change="onDateFilterChange"
+                style="width: 220px"
               />
-            </el-select>
+              <!-- 快速过滤标签 -->
+              <div class="quick-date-filters">
+                <el-button
+                  v-for="tag in quickDateTags"
+                  :key="tag.value"
+                  :type="isDateTagActive(tag) ? 'primary' : 'info'"
+                  link
+                  size="small"
+                  @click="setQuickDateFilter(tag)"
+                >
+                  {{ tag.label }}
+                </el-button>
+              </div>
+            </div>
+
+            <!-- 出品年代 -->
             <el-select v-model="filters.decade" @change="onDecadeChange" placeholder="出品年代" clearable style="width: 130px">
               <el-option v-for="d in decades" :key="d" :label="d" :value="d" />
             </el-select>
+
+            <!-- 评分人数 -->
             <el-select v-model="filters.vote_count_min" @change="onVoteCountChange" placeholder="评分人数" clearable style="width: 130px">
               <el-option v-for="v in voteCountOptions" :key="v.value" :label="v.label" :value="v.value" />
             </el-select>
+
+            <!-- 搜索 -->
             <el-input v-model="filters.search" @input="onSearch" placeholder="搜索电影名" clearable style="width: 160px">
               <template #prefix>
                 <el-icon><Search /></el-icon>
               </template>
             </el-input>
+
+            <!-- 排序 -->
             <el-select v-model="filters.sort_by" @change="onSortChange" placeholder="排序" style="width: 150px">
               <el-option v-for="s in sortOptions" :key="s.value" :label="s.label" :value="s.value" />
             </el-select>
+
+            <!-- 评分范围 -->
             <div class="rating-filter">
               <span class="rating-label">评分</span>
               <el-slider
@@ -65,6 +89,13 @@
                 重置
               </el-button>
             </div>
+
+            <!-- 多次观看 -->
+            <el-checkbox v-model="filters.multipleWatch" @change="onMultipleWatchChange">
+              只看多次观看
+            </el-checkbox>
+
+            <!-- 重置按钮 -->
             <el-button type="primary" plain @click="resetFilters" size="default">
               <el-icon><Refresh /></el-icon>
             </el-button>
@@ -140,16 +171,24 @@
     <!-- 新增观影对话框 -->
     <el-dialog v-model="addMovieDialogVisible" title="新增观影记录" width="600px">
       <div class="add-movie-form">
+        <!-- 搜索模式选择 -->
+        <div class="search-mode-section">
+          <el-radio-group v-model="searchMode" size="small">
+            <el-radio label="name">按名称搜索</el-radio>
+            <el-radio label="id">按ID搜索</el-radio>
+          </el-radio-group>
+        </div>
+
         <!-- 搜索电影 -->
         <div class="search-section">
           <el-input
             v-model="searchQuery"
-            placeholder="搜索电影名称"
-            @keyup.enter="searchMovies"
+            :placeholder="searchMode === 'id' ? '输入电影ID (如: 407545)' : '搜索电影名称'"
+            @keyup.enter="searchMovies(1)"
             clearable
           >
             <template #append>
-              <el-button @click="searchMovies" :loading="searching">
+              <el-button @click="searchMovies(1)" :loading="searching">
                 <el-icon><Search /></el-icon>
               </el-button>
             </template>
@@ -157,7 +196,7 @@
         </div>
 
         <!-- 搜索结果 -->
-        <div v-if="searchResults.length > 0" class="search-results">
+        <div v-if="searchResults.length > 0" ref="searchResultsContainer" class="search-results">
           <div
             v-for="movie in searchResults"
             :key="movie.id"
@@ -178,6 +217,25 @@
               <div class="result-original" v-if="movie.original_title !== movie.title">{{ movie.original_title }}</div>
               <div class="result-meta">{{ movie.release_date?.substring(0, 4) || '未知年份' }}</div>
             </div>
+          </div>
+
+          <!-- 搜索结果分页（仅名称搜索模式显示） -->
+          <div class="search-pagination" v-if="searchResults.length > 0 && searchMode === 'name'">
+            <el-button
+              @click="searchPrevPage"
+              :disabled="searchPagination.page <= 1"
+              size="small"
+            >
+              上一页
+            </el-button>
+            <span class="pagination-info">第 {{ searchPagination.page }} 页</span>
+            <el-button
+              @click="searchNextPage"
+              :disabled="searchResults.length < 20"
+              size="small"
+            >
+              下一页
+            </el-button>
           </div>
         </div>
 
@@ -205,7 +263,7 @@
 </template>
 
 <script>
-import { ref, reactive, onMounted, watch } from 'vue'
+import { ref, reactive, onMounted, watch, nextTick } from 'vue'
 import { Search, Refresh, Plus, Download, VideoCamera } from '@element-plus/icons-vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import MovieCard from './components/MovieCard.vue'
@@ -233,14 +291,34 @@ export default {
     const filters = reactive({
       year: '',
       month: '',
+      day: '',
       decade: '',
       rating_min: null,
       rating_max: null,
       vote_count_min: null,
       search: '',
       sort_by: 'watched_date_desc',
-      sort_order: 'desc'
+      sort_order: 'desc',
+      multipleWatch: false
     })
+
+    // 新增：时间过滤相关
+    const dateFilterValue = ref([]) // 级联选择器的值，例如 [2015, 6, 22]
+    const dateFilterOptions = ref([]) // 级联选择器的选项
+    const cascaderProps = {
+      value: 'value',
+      label: 'label',
+      children: 'children',
+      expandTrigger: 'hover'
+    }
+
+    // 快速过滤标签
+    const quickDateTags = [
+      { value: 'this_month', label: '本月' },
+      { value: 'this_year', label: '今年' },
+      { value: 'last_month', label: '上月' },
+      { value: 'last_year', label: '去年' }
+    ]
 
     const ratingRange = ref([0, 10])
 
@@ -278,7 +356,14 @@ export default {
     // 新增电影相关
     const addMovieDialogVisible = ref(false)
     const searchQuery = ref('')
+    const searchMode = ref('name') // 'name' 或 'id'
     const searchResults = ref([])
+    const searchResultsContainer = ref(null)
+    const searchPagination = reactive({
+      page: 1,
+      total: 20, // TMDB默认每页20条
+      pages: 1
+    })
     const selectedMovie = ref(null)
     const addWatchedDate = ref('')
     const searching = ref(false)
@@ -292,11 +377,13 @@ export default {
       const params = {}
       if (filters.year) params.year = filters.year
       if (filters.month) params.month = filters.month
+      if (filters.day) params.day = filters.day
       if (filters.decade) params.decade = filters.decade
       if (filters.rating_min !== null) params.rating_min = filters.rating_min
       if (filters.rating_max !== null) params.rating_max = filters.rating_max
       if (filters.vote_count_min !== null) params.vote_count_min = filters.vote_count_min
       if (filters.search) params.search = filters.search
+      if (filters.multipleWatch) params.multiple_watch = true
       return params
     }
 
@@ -329,9 +416,46 @@ export default {
         if (decadesRes.data.success) {
           decades.value = decadesRes.data.data.filter(d => d)
         }
+
+        // 构建级联选择器的选项
+        buildDateFilterOptions()
       } catch (error) {
         console.error('获取筛选选项失败:', error)
       }
+    }
+
+    // 构建时间过滤下拉框的级联选项
+    const buildDateFilterOptions = () => {
+      const options = []
+      for (const year of years.value) {
+        const yearOption = {
+          value: year,
+          label: String(year),
+          children: []
+        }
+
+        // 添加该年份的所有月份
+        for (const month of months.value) {
+          const monthOption = {
+            value: parseInt(month),
+            label: `${month}月`,
+            children: []
+          }
+
+          // 为每个月份添加1-31日的选项
+          for (let day = 1; day <= 31; day++) {
+            monthOption.children.push({
+              value: day,
+              label: `${day}日`
+            })
+          }
+
+          yearOption.children.push(monthOption)
+        }
+
+        options.push(yearOption)
+      }
+      dateFilterOptions.value = options
     }
 
     // 下拉框改变事件
@@ -390,6 +514,7 @@ export default {
       // 重置所有筛选条件
       filters.year = ''
       filters.month = ''
+      filters.day = ''
       filters.decade = ''
       filters.rating_min = null
       filters.rating_max = null
@@ -397,6 +522,7 @@ export default {
       filters.search = ''
       filters.sort_by = 'watched_date_desc'
       filters.sort_order = 'desc'
+      filters.multipleWatch = false
       ratingRange.value = [0, 10]
       currentPage.value = 1
       fetchFilterOptions()
@@ -405,6 +531,111 @@ export default {
 
     const onSortChange = () => {
       currentPage.value = 1
+      fetchRecords()
+    }
+
+    const onMultipleWatchChange = () => {
+      currentPage.value = 1
+      fetchFilterOptions('multipleWatch')
+      fetchRecords()
+    }
+
+    // 新增：处理级联选择器变化
+    const onDateFilterChange = (value) => {
+      if (!value || value.length === 0) {
+        // 清空日期过滤
+        filters.year = ''
+        filters.month = ''
+        filters.day = ''
+      } else if (value.length === 1) {
+        // 只选择年份
+        filters.year = String(value[0])
+        filters.month = ''
+        filters.day = ''
+      } else if (value.length === 2) {
+        // 选择年份和月份
+        filters.year = String(value[0])
+        filters.month = String(value[1]).padStart(2, '0')
+        filters.day = ''
+      } else if (value.length === 3) {
+        // 选择年月日 - 显示该日期的所有观影记录
+        filters.year = String(value[0])
+        filters.month = String(value[1]).padStart(2, '0')
+        filters.day = String(value[2]).padStart(2, '0')
+      }
+      currentPage.value = 1
+      fetchFilterOptions('date')
+      fetchRecords()
+    }
+
+    // 新增：一个辅助函数来支持不指定年份但指定月日的过滤
+    const setDateWithoutYear = (month, day) => {
+      filters.year = ''
+      filters.month = String(month).padStart(2, '0')
+      filters.day = String(day).padStart(2, '0')
+      dateFilterValue.value = []
+      currentPage.value = 1
+      fetchFilterOptions('date')
+      fetchRecords()
+    }
+
+    // 快速过滤：检查标签是否激活
+    const isDateTagActive = (tag) => {
+      const today = new Date()
+      const currentYear = today.getFullYear()
+      const currentMonth = String(today.getMonth() + 1).padStart(2, '0')
+
+      switch (tag.value) {
+        case 'this_month':
+          return filters.year === String(currentYear) && filters.month === currentMonth
+        case 'this_year':
+          return filters.year === String(currentYear) && filters.month === ''
+        case 'last_month':
+          const lastMonth = currentMonth === '01' ? '12' : String(parseInt(currentMonth) - 1).padStart(2, '0')
+          const lastMonthYear = currentMonth === '01' ? currentYear - 1 : currentYear
+          return filters.year === String(lastMonthYear) && filters.month === lastMonth
+        case 'last_year':
+          return filters.year === String(currentYear - 1) && filters.month === ''
+        default:
+          return false
+      }
+    }
+
+    // 快速过滤：设置日期过滤
+    const setQuickDateFilter = (tag) => {
+      const today = new Date()
+      const currentYear = today.getFullYear()
+      const currentMonth = String(today.getMonth() + 1).padStart(2, '0')
+
+      dateFilterValue.value = []
+
+      switch (tag.value) {
+        case 'this_month':
+          filters.year = String(currentYear)
+          filters.month = currentMonth
+          dateFilterValue.value = [currentYear, parseInt(currentMonth)]
+          break
+        case 'this_year':
+          filters.year = String(currentYear)
+          filters.month = ''
+          dateFilterValue.value = [currentYear]
+          break
+        case 'last_month':
+          const lastMonth = currentMonth === '01' ? '12' : String(parseInt(currentMonth) - 1).padStart(2, '0')
+          const lastMonthYear = currentMonth === '01' ? currentYear - 1 : currentYear
+          filters.year = String(lastMonthYear)
+          filters.month = lastMonth
+          dateFilterValue.value = [lastMonthYear, parseInt(lastMonth)]
+          break
+        case 'last_year':
+          filters.year = String(currentYear - 1)
+          filters.month = ''
+          dateFilterValue.value = [currentYear - 1]
+          break
+      }
+
+      currentPage.value = 1
+      fetchFilterOptions('date')
       fetchRecords()
     }
 
@@ -453,13 +684,15 @@ export default {
           limit: pagination.limit,
           year: filters.year || undefined,
           month: filters.month || undefined,
+          day: filters.day || undefined,
           decade: filters.decade || undefined,
           rating_min: filters.rating_min || undefined,
           rating_max: filters.rating_max || undefined,
           vote_count_min: filters.vote_count_min || undefined,
           search: filters.search || undefined,
           sort_by: sortBy,
-          sort_order: sortOrder
+          sort_order: sortOrder,
+          multiple_watch: filters.multipleWatch || undefined
         }
         const res = await movieAPI.getRecords(params)
         if (res.data.success) {
@@ -537,18 +770,33 @@ export default {
     const showAddMovieDialog = () => {
       searchQuery.value = ''
       searchResults.value = []
+      searchPagination.page = 1
       selectedMovie.value = null
       addWatchedDate.value = ''
       addMovieDialogVisible.value = true
     }
 
-    const searchMovies = async () => {
+    const searchMovies = async (page = 1) => {
       if (!searchQuery.value.trim()) return
       searching.value = true
       try {
-        const res = await movieAPI.searchMovies(searchQuery.value)
-        if (res.data.success) {
-          searchResults.value = res.data.data
+        let res
+        if (searchMode.value === 'id') {
+          // 按ID搜索
+          res = await movieAPI.getMovieById(searchQuery.value)
+          if (res.data.success) {
+            searchResults.value = res.data.data ? [res.data.data] : []
+            searchPagination.page = 1
+            searchPagination.total = 1
+          }
+        } else {
+          // 按名称搜索
+          res = await movieAPI.searchMovies(searchQuery.value, page)
+          if (res.data.success) {
+            searchResults.value = res.data.data
+            searchPagination.page = res.data.page || page
+            searchPagination.total = res.data.data.length
+          }
         }
       } catch (error) {
         console.error('搜索失败:', error)
@@ -556,6 +804,35 @@ export default {
       } finally {
         searching.value = false
       }
+    }
+
+    const searchNextPage = () => {
+      if (searchMode.value === 'id') {
+        ElMessage.warning('按ID搜索不支持分页')
+        return
+      }
+      searchMovies(searchPagination.page + 1)
+      scrollSearchResultsToTop()
+    }
+
+    const searchPrevPage = () => {
+      if (searchMode.value === 'id') {
+        ElMessage.warning('按ID搜索不支持分页')
+        return
+      }
+      if (searchPagination.page > 1) {
+        searchMovies(searchPagination.page - 1)
+        scrollSearchResultsToTop()
+      }
+    }
+
+    const scrollSearchResultsToTop = () => {
+      // 使用 nextTick 确保 DOM 更新后再滚动
+      nextTick(() => {
+        if (searchResultsContainer.value) {
+          searchResultsContainer.value.scrollTop = 0
+        }
+      })
     }
 
     const selectMovie = (movie) => {
@@ -649,11 +926,21 @@ export default {
       sortOptions,
       ratingRange,
       ratingMarks,
+      // 新增：时间过滤
+      dateFilterValue,
+      dateFilterOptions,
+      cascaderProps,
+      quickDateTags,
+      onDateFilterChange,
+      setDateWithoutYear,
+      isDateTagActive,
+      setQuickDateFilter,
       onYearChange,
       onMonthChange,
       onDecadeChange,
       onVoteCountChange,
       onSortChange,
+      onMultipleWatchChange,
       onSearch,
       onRatingChange,
       clearRatingFilter,
@@ -671,13 +958,18 @@ export default {
       // 新增电影
       addMovieDialogVisible,
       searchQuery,
+      searchMode,
       searchResults,
+      searchResultsContainer,
+      searchPagination,
       selectedMovie,
       addWatchedDate,
       searching,
       adding,
       showAddMovieDialog,
       searchMovies,
+      searchNextPage,
+      searchPrevPage,
       selectMovie,
       confirmAddMovie,
       // 导出
@@ -714,6 +1006,46 @@ export default {
   gap: 12px;
   align-items: center;
   flex-wrap: wrap;
+}
+
+/* 时间过滤组 */
+.filter-group {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.filter-label {
+  font-size: 13px;
+  color: #64748b;
+  font-weight: 500;
+  white-space: nowrap;
+}
+
+/* 快速过滤标签 */
+.quick-date-filters {
+  display: flex;
+  gap: 4px;
+  flex-wrap: wrap;
+}
+
+.quick-date-filters :deep(.el-button--link) {
+  padding: 0 6px;
+  font-size: 12px;
+}
+
+.quick-date-filters :deep(.el-button--link.is-text) {
+  color: #94a3b8;
+}
+
+.quick-date-filters :deep(.el-button--link.is-text:hover) {
+  color: #6366f1;
+}
+
+.quick-date-filters :deep(.el-button--primary) {
+  color: #6366f1;
+  font-weight: 500;
 }
 
 .rating-filter {
@@ -855,6 +1187,21 @@ export default {
 .search-result-item.selected {
   background-color: #e0e7ff;
   border-color: #6366f1;
+}
+
+.search-pagination {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 12px;
+  padding: 12px;
+  border-top: 1px solid var(--border-color, #e2e8f0);
+  background-color: #f8fafc;
+}
+
+.pagination-info {
+  font-size: 14px;
+  color: #64748b;
 }
 
 .result-poster {

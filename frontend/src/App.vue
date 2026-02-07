@@ -126,6 +126,20 @@
                   </div>
                 </div>
               </div>
+              <div class="menu-section">
+                <h3>指数分析</h3>
+                <div class="menu-items">
+                  <div class="menu-item" @click="switchPage('fund-index-stats')">
+                    <div class="menu-item-content">
+                      <el-icon><TrendCharts /></el-icon>
+                      <div>
+                        <span class="item-title">指数统计</span>
+                        <span class="item-desc">纳斯达克、标普等指数分析</span>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              </div>
             </div>
           </div>
           <!-- 电影 -->
@@ -156,6 +170,20 @@
                   </div>
                 </div>
               </div>
+              <div class="menu-section">
+                <h3>统计分析</h3>
+                <div class="menu-items">
+                  <div class="menu-item" @click="switchPage('movie-statistics')">
+                    <div class="menu-item-content">
+                      <el-icon><TrendCharts /></el-icon>
+                      <div>
+                        <span class="item-title">观看统计</span>
+                        <span class="item-desc">观影趋势与数据分析</span>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              </div>
             </div>
           </div>
         </div>
@@ -180,7 +208,9 @@ import HeritageVisitStats from './heritage/components/VisitStats.vue'
 import HeritageManage from './heritage/components/ManagePage.vue'
 import FundApp from './fund/App.vue'
 import FundHoldings from './fund/components/HoldingsPage.vue'
+import IndexStats from './fund/IndexStats.vue'
 import MovieList from './movie/MovieList.vue'
+import Statistics from './movie/Statistics.vue'
 
 export default {
   name: 'App',
@@ -191,7 +221,9 @@ export default {
     HeritageManage,
     FundApp,
     FundHoldings,
+    IndexStats,
     MovieList,
+    Statistics,
     Star,
     Money,
     ArrowDown,
@@ -218,7 +250,9 @@ export default {
       'fund-exchange': markRaw(FundApp),
       'fund-otc': markRaw(FundApp),
       'fund-holdings': markRaw(FundHoldings),
+      'fund-index-stats': markRaw(IndexStats),
       'movie-list': markRaw(MovieList),
+      'movie-statistics': markRaw(Statistics),
     }
 
     const pageTitles = {
@@ -229,7 +263,9 @@ export default {
       'fund-exchange': '场内基金 - Life Tracker',
       'fund-otc': '场外基金 - Life Tracker',
       'fund-holdings': '我的持有 - Life Tracker',
+      'fund-index-stats': '指数统计 - Life Tracker',
       'movie-list': '观影列表 - Life Tracker',
+      'movie-statistics': '观影统计 - Life Tracker',
     }
 
     const pagePaths = {
@@ -240,7 +276,9 @@ export default {
       'fund-exchange': '/fund/exchange',
       'fund-otc': '/fund/otc',
       'fund-holdings': '/fund/holdings',
+      'fund-index-stats': '/fund/index-stats',
       'movie-list': '/movie/list',
+      'movie-statistics': '/movie/statistics',
     }
 
     const currentPageComponent = computed(() => {

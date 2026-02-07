@@ -159,6 +159,27 @@ export const fundAPI = {
     return api.get(`/fund/month-return/${fundCode}`, {
       params: { year, month }
     })
+  },
+
+  // ==================== 指数统计相关 ====================
+
+  // 获取支持的指数列表
+  getIndexList() {
+    return api.get('/fund/index/list')
+  },
+
+  // 获取指数历史数据
+  getIndexData(symbol, startDate = null, endDate = null) {
+    return api.get('/fund/index/data', {
+      params: { symbol, start_date: startDate, end_date: endDate }
+    })
+  },
+
+  // 获取指数统计信息
+  getIndexStats(symbol, startDate = null, endDate = null) {
+    return api.get('/fund/index/stats', {
+      params: { symbol, start_date: startDate, end_date: endDate }
+    })
   }
 }
 
@@ -219,8 +240,13 @@ export const movieAPI = {
   },
 
   // 搜索TMDB电影
-  searchMovies(query) {
-    return api.get('/movie/search', { params: { query } })
+  searchMovies(query, page = 1) {
+    return api.get('/movie/search', { params: { query, page } })
+  },
+
+  // 按ID获取电影详情
+  getMovieById(tmdbId) {
+    return api.get('/movie/movie-detail', { params: { id: tmdbId } })
   },
 
   // 从TMDB添加电影
@@ -234,5 +260,10 @@ export const movieAPI = {
       params,
       responseType: 'blob'
     })
+  },
+
+  // 获取观影统计数据
+  getStatistics() {
+    return api.get('/movie/statistics')
   }
 }

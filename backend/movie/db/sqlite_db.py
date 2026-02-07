@@ -11,8 +11,16 @@ from .base import BaseMovieDB, MovieInfo
 
 # 获取项目根目录（backend的父目录）
 PROJECT_ROOT = Path(__file__).parent.parent.parent.parent
-# 从环境变量获取数据库路径，默认使用项目根目录下的life_track.db
-DB_PATH = os.getenv("DB_PATH", str(PROJECT_ROOT / "life_track.db"))
+
+# 从环境变量获取数据库路径
+# 优先级：环境变量 > 绝对路径 > 相对于项目根目录
+db_path_env = os.getenv("DB_PATH")
+if db_path_env:
+    DB_PATH = db_path_env
+else:
+    # 使用绝对路径以确保无论从何处运行都能找到数据库
+    default_db = PROJECT_ROOT / "life_track.db"
+    DB_PATH = str(default_db.resolve())  # resolve() 确保是绝对路径
 
 
 class SQLiteMovieDB(BaseMovieDB):
@@ -26,14 +34,38 @@ class SQLiteMovieDB(BaseMovieDB):
 
     def _get_connection(self) -> sqlite3.Connection:
         """获取数据库连接"""
+        # 确保使用绝对路径
+        db_path_to_use = self.db_path
+        if not os.path.isabs(db_path_to_use):
+            db_path_to_use = str(Path(PROJECT_ROOT) / self.db_path)
+
         # 确保目录存在
-        db_dir = os.path.dirname(self.db_path)
+        db_dir = os.path.dirname(db_path_to_use)
         if db_dir and not os.path.exists(db_dir):
             os.makedirs(db_dir, exist_ok=True)
 
-        conn = sqlite3.connect(self.db_path)
-        conn.row_factory = sqlite3.Row
-        return conn
+        # 检查数据库文件是否存在和可访问
+        if not os.path.exists(db_path_to_use):
+            raise FileNotFoundError(
+                f"Database file not found: {db_path_to_use}\n"
+                f"Please ensure life_track.db exists in the project root directory."
+            )
+
+        if not os.access(db_path_to_use, os.R_OK):
+            raise PermissionError(
+                f"No read permission for database file: {db_path_to_use}"
+            )
+
+        try:
+            conn = sqlite3.connect(
+                db_path_to_use, timeout=30.0, check_same_thread=False
+            )
+            conn.row_factory = sqlite3.Row
+            return conn
+        except sqlite3.OperationalError as e:
+            raise sqlite3.OperationalError(
+                f"Failed to open database at {db_path_to_use}: {e}"
+            ) from e
 
     def _dict_from_row(self, row: sqlite3.Row) -> Dict[str, Any]:
         """将 sqlite Row 转换为字典"""
@@ -112,6 +144,7 @@ class SQLiteMovieDB(BaseMovieDB):
         sort_order: str = "desc",
         page: int = 1,
         limit: int = 20,
+        multiple_watch: bool = False,
     ) -> Tuple[List[Dict[str, Any]], int]:
         """获取观影记录列表"""
         with self._get_connection() as conn:
@@ -120,13 +153,20 @@ class SQLiteMovieDB(BaseMovieDB):
             where_clauses, params, need_join = self._build_filter_conditions(
                 year, month, rating_min, rating_max, decade, vote_count_min, search
             )
+
+            # 添加多次观看过滤
+            if multiple_watch:
+                where_clauses.append(
+                    "(SELECT COUNT(*) FROM movie_records WHERE tmdb_id = m.tmdb_id) > 1"
+                )
+
             where_sql = " AND ".join(where_clauses) if where_clauses else "1=1"
 
             # 计数查询
             count_sql = f"""
                 SELECT COUNT(*) as total
                 FROM movie_records r
-                {"INNER JOIN movies_info m ON m.tmdb_id = r.tmdb_id" if need_join or decade or search else ""}
+                {"INNER JOIN movies_info m ON m.tmdb_id = r.tmdb_id" if need_join or decade or search or multiple_watch else ""}
                 WHERE {where_sql}
             """
             cursor.execute(count_sql, params)
@@ -150,7 +190,9 @@ class SQLiteMovieDB(BaseMovieDB):
                     m.vote_count,
                     r.watched_date,
                     r.rating,
-                    r.review
+                    r.review,
+                    ROW_NUMBER() OVER (PARTITION BY m.tmdb_id ORDER BY r.watched_date ASC) as watch_sequence,
+                    (SELECT COUNT(*) FROM movie_records WHERE tmdb_id = m.tmdb_id) as watch_count
                 FROM movies_info m
                 INNER JOIN movie_records r ON m.tmdb_id = r.tmdb_id
                 WHERE {where_sql}

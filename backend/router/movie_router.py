@@ -59,6 +59,7 @@ def get_movie_records(
     sort_order: str = Query("desc", description="排序方向", pattern="^(asc|desc)$"),
     page: int = Query(1, ge=1, description="页码"),
     limit: int = Query(20, ge=1, le=100, description="每页数量"),
+    multiple_watch: bool = Query(False, description="是否只显示多次观看的电影"),
 ):
     """获取观影记录列表"""
     db = get_db()
@@ -74,6 +75,7 @@ def get_movie_records(
         sort_order=sort_order,
         page=page,
         limit=limit,
+        multiple_watch=multiple_watch,
     )
 
     return {
@@ -237,16 +239,47 @@ def add_record(request: AddRecordRequest):
 
 @router.get("/search")
 async def search_movies(
-    query: str = Query(..., min_length=1, description="搜索关键词")
+    query: str = Query(..., min_length=1, description="搜索关键词"),
+    page: int = Query(1, ge=1, description="页码"),
 ):
     """搜索TMDB电影"""
     from ..movie.tmdb_client import TMDBClient
 
     client = TMDBClient()
-    results = await client.search_movies(query)
-    await client.close()
+    try:
+        results = await client.search_movies(query, page=page)
+    finally:
+        await client.close()
 
-    return {"success": True, "data": results}
+    return {
+        "success": True,
+        "data": results,
+        "page": page,
+    }
+
+
+@router.get("/movie-detail")
+async def get_movie_detail_by_id(
+    id: int = Query(..., description="电影ID"),
+):
+    """按ID获取电影详情"""
+    from ..movie.tmdb_client import TMDBClient
+
+    client = TMDBClient()
+    try:
+        movie_data = await client.get_movie_detail(id)
+    except Exception as e:
+        raise HTTPException(status_code=404, detail=f"无法获取电影信息: {str(e)}")
+    finally:
+        await client.close()
+
+    if not movie_data:
+        raise HTTPException(status_code=404, detail="无法获取电影信息")
+
+    return {
+        "success": True,
+        "data": movie_data,
+    }
 
 
 @router.post("/movies/{tmdb_id}/add")
@@ -417,3 +450,75 @@ def export_records(
             "Content-Disposition": f"attachment; filename*=UTF-8''{encoded_filename}"
         },
     )
+
+
+@router.get("/statistics")
+def get_statistics():
+    """获取观影统计数据（按年份、出品年代、评分）"""
+    db = get_db()
+    with db._get_connection() as conn:
+        cursor = conn.cursor()
+
+        # 按年份统计
+        cursor.execute(
+            """
+            SELECT
+                strftime('%Y', replace(r.watched_date, '/', '-')) as year,
+                COUNT(DISTINCT r.id) as count
+            FROM movie_records r
+            GROUP BY year
+            ORDER BY year DESC
+        """
+        )
+        by_year = [{"year": row[0], "count": row[1]} for row in cursor.fetchall()]
+
+        # 按出品年代统计
+        cursor.execute(
+            """
+            SELECT
+                CASE
+                    WHEN substr(m.release_date, 1, 3) = '202' THEN '2020s'
+                    WHEN substr(m.release_date, 1, 3) = '201' THEN '2010s'
+                    WHEN substr(m.release_date, 1, 3) = '200' THEN '2000s'
+                    WHEN substr(m.release_date, 1, 2) = '19' THEN '1990s'
+                    WHEN substr(m.release_date, 1, 2) = '18' THEN '1980s'
+                    ELSE '其他'
+                END as decade,
+                COUNT(DISTINCT r.id) as count
+            FROM movie_records r
+            INNER JOIN movies_info m ON m.tmdb_id = r.tmdb_id
+            WHERE m.release_date IS NOT NULL AND m.release_date != ''
+            GROUP BY decade
+            ORDER BY decade DESC
+        """
+        )
+        by_decade = [{"decade": row[0], "count": row[1]} for row in cursor.fetchall()]
+
+        # 按评分范围统计
+        cursor.execute(
+            """
+            SELECT
+                CASE
+                    WHEN m.vote_average >= 9 THEN '9-10分'
+                    WHEN m.vote_average >= 8 THEN '8-9分'
+                    WHEN m.vote_average >= 7 THEN '7-8分'
+                    WHEN m.vote_average >= 6 THEN '6-7分'
+                    ELSE '低于6分'
+                END as range,
+                COUNT(DISTINCT r.id) as count
+            FROM movie_records r
+            INNER JOIN movies_info m ON m.tmdb_id = r.tmdb_id
+            GROUP BY range
+            ORDER BY range DESC
+        """
+        )
+        by_rating = [{"range": row[0], "count": row[1]} for row in cursor.fetchall()]
+
+    return {
+        "success": True,
+        "data": {
+            "by_year": by_year,
+            "by_decade": by_decade,
+            "by_rating": by_rating,
+        },
+    }

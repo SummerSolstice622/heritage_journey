@@ -10,6 +10,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from .fund.container import fund_container
 from .heritage.container import container as heritage_container
 from .heritage.schemas import HealthResponse
+from .movie.tmdb_client import TMDBClient  # noqa: E402
 from .router import fund_router, heritage_router, movie_router  # noqa: E402
 from .router.llm_router import router as llm_router  # noqa: E402
 
@@ -23,6 +24,7 @@ async def lifespan(app: FastAPI):
     # 关闭时清理
     await heritage_container.close()
     await fund_container.close()
+    await TMDBClient.close_global()
 
 
 app = FastAPI(
