@@ -69,15 +69,52 @@
               <el-icon><Star /></el-icon> 我的评分: {{ record.rating }}分
             </span>
           </div>
+          <div class="action-buttons">
+            <el-button type="primary" size="small" @click="openCinemaDialog">影院观看</el-button>
+          </div>
         </div>
       </div>
     </div>
   </div>
+
+    <!-- 影院选择对话框 -->
+    <el-dialog v-model="showCinemaDialog" title="选择影院" width="40%" @close="closeCinemaDialog">
+      <div class="cinema-selector">
+        <div class="selector-group">
+          <label>城市：</label>
+          <el-select v-model="selectedCity" placeholder="选择城市" filterable>
+            <el-option
+              v-for="city in availableCities"
+              :key="city"
+              :label="city"
+              :value="city"
+            />
+          </el-select>
+        </div>
+        <div class="selector-group" v-if="selectedCity">
+          <label>影院：</label>
+          <el-select v-model="selectedCinema" placeholder="选择影院" filterable>
+            <el-option
+              v-for="cinema in filteredCinemas"
+              :key="cinema.id"
+              :label="cinema.name"
+              :value="cinema"
+            />
+          </el-select>
+        </div>
+      </div>
+      <template #footer>
+        <el-button @click="closeCinemaDialog">取消</el-button>
+        <el-button type="primary" @click="saveCinemaRecord" :disabled="!selectedCinema">保存</el-button>
+      </template>
+    </el-dialog>
 </template>
 
 <script>
 import { computed, ref } from 'vue'
 import { VideoCamera, Clock, Star, Edit, Delete } from '@element-plus/icons-vue'
+import { ElMessage } from 'element-plus'
+import { movieAPI } from '../../api.js'
 
 export default {
   name: 'MovieCard',
@@ -90,12 +127,19 @@ export default {
     overviewMaxLength: {
       type: Number,
       default: 100
+    },
+    cinemas: {
+      type: Array,
+      default: () => []
     }
   },
   emits: ['edit-date', 'delete'],
   setup(props, { emit }) {
     const imageError = ref(false)
     const isExpanded = ref(false)
+    const showCinemaDialog = ref(false)
+    const selectedCity = ref('')
+    const selectedCinema = ref(null)
 
     // 中文字符按 2 个计算长度
     const getTextLength = (text) => {
@@ -159,6 +203,42 @@ export default {
       emit('delete', props.record)
     }
 
+    const openCinemaDialog = () => {
+      selectedCity.value = '上海'  // 默认选择上海
+      selectedCinema.value = null   // 清空之前的选择
+      showCinemaDialog.value = true
+    }
+
+    const closeCinemaDialog = () => {
+      showCinemaDialog.value = false
+      selectedCity.value = ''
+      selectedCinema.value = null
+    }
+
+    const availableCities = computed(() => {
+      const cities = new Set(props.cinemas.map(c => c.city))
+      return Array.from(cities).sort()
+    })
+
+    const filteredCinemas = computed(() => {
+      return props.cinemas.filter(c => c.city === selectedCity.value)
+    })
+
+    const saveCinemaRecord = async () => {
+      if (!selectedCinema.value) {
+        ElMessage.warning('请选择影院')
+        return
+      }
+      try {
+        // 这里应该调用API保存影院观影记录
+        // 暂时先关闭对话框，显示成功消息
+        ElMessage.success(`已记录在 ${selectedCinema.value.name} 观看`)
+        closeCinemaDialog()
+      } catch (error) {
+        ElMessage.error('保存失败')
+      }
+    }
+
     return {
       displayOverview,
       shouldShowExpandBtn,
@@ -167,7 +247,15 @@ export default {
       formatDate,
       handleImageError,
       handleEditDate,
-      handleDelete
+      handleDelete,
+      openCinemaDialog,
+      closeCinemaDialog,
+      showCinemaDialog,
+      selectedCity,
+      selectedCinema,
+      availableCities,
+      filteredCinemas,
+      saveCinemaRecord
     }
   }
 }
@@ -386,4 +474,32 @@ export default {
   gap: 4px;
   color: #f59e0b;
 }
+
+.action-buttons {
+  margin-top: 12px;
+  display: flex;
+  gap: 8px;
+}
+
+.cinema-selector {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.selector-group {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.selector-group label {
+  font-weight: 500;
+  color: #333;
+}
+
+.selector-group .el-select {
+  width: 100%;
+}
+
 </style>

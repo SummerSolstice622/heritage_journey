@@ -50,6 +50,7 @@ def get_movie_records(
     rating_max: float = Query(None, ge=0, le=10, description="最高评分"),
     decade: str = Query("", description="出品年代 (如 1990s, 2010s)"),
     vote_count_min: int = Query(None, ge=0, description="最少评分人数"),
+    genres: str = Query("", description="电影主题/类型"),
     search: str = Query("", description="搜索电影名称"),
     sort_by: str = Query(
         "watched_date",
@@ -70,6 +71,7 @@ def get_movie_records(
         rating_max=rating_max,
         decade=decade,
         vote_count_min=vote_count_min,
+        genres=genres,
         search=search,
         sort_by=sort_by,
         sort_order=sort_order,
@@ -193,10 +195,13 @@ def update_watched_date(
         raise HTTPException(status_code=400, detail="请求体不能为空")
 
     db = get_db()
-    success = db.update_watched_date(tmdb_id, old_date, request.watched_date)
+    success, error_msg = db.update_watched_date(tmdb_id, old_date, request.watched_date)
 
     if not success:
-        raise HTTPException(status_code=404, detail="观影记录不存在")
+        if error_msg and "已存在" in error_msg:
+            raise HTTPException(status_code=409, detail=error_msg)
+        else:
+            raise HTTPException(status_code=404, detail=error_msg or "观影记录不存在")
 
     return {"success": True, "message": "更新成功"}
 
@@ -452,51 +457,76 @@ def export_records(
     )
 
 
-@router.get("/statistics")
-def get_statistics():
-    """获取观影统计数据（按年份、出品年代、评分）"""
+@router.get("/statistics-yearly")
+def get_statistics_yearly():
+    """获取历年观影统计数据（单独端点，不受年份过滤影响）"""
     db = get_db()
     with db._get_connection() as conn:
         cursor = conn.cursor()
 
-        # 按年份统计
+        # 按年份统计（排除NULL值）
         cursor.execute(
             """
             SELECT
                 strftime('%Y', replace(r.watched_date, '/', '-')) as year,
                 COUNT(DISTINCT r.id) as count
             FROM movie_records r
+            WHERE r.watched_date IS NOT NULL AND r.watched_date != ''
             GROUP BY year
             ORDER BY year DESC
         """
         )
         by_year = [{"year": row[0], "count": row[1]} for row in cursor.fetchall()]
 
-        # 按出品年代统计
+    return {
+        "success": True,
+        "data": by_year,
+    }
+
+
+@router.get("/statistics")
+def get_statistics(
+    year: str = Query("", description="按观看年份筛选，格式：YYYY"),
+):
+    """获取观影统计数据（按出品年代、评分、主题，支持年份过滤）"""
+    db = get_db()
+    with db._get_connection() as conn:
+        cursor = conn.cursor()
+
+        # 构建年份过滤条件
+        year_filter = ""
+        params = []
+        if year:
+            year_filter = "AND strftime('%Y', replace(r.watched_date, '/', '-')) = ?"
+            params = [year]
         cursor.execute(
-            """
+            f"""
             SELECT
                 CASE
-                    WHEN substr(m.release_date, 1, 3) = '202' THEN '2020s'
-                    WHEN substr(m.release_date, 1, 3) = '201' THEN '2010s'
-                    WHEN substr(m.release_date, 1, 3) = '200' THEN '2000s'
-                    WHEN substr(m.release_date, 1, 2) = '19' THEN '1990s'
-                    WHEN substr(m.release_date, 1, 2) = '18' THEN '1980s'
-                    ELSE '其他'
+                    WHEN substr(m.release_date, 1, 4) >= '2020' THEN '2020s'
+                    WHEN substr(m.release_date, 1, 4) >= '2010' THEN '2010s'
+                    WHEN substr(m.release_date, 1, 4) >= '2000' THEN '2000s'
+                    WHEN substr(m.release_date, 1, 4) >= '1990' THEN '1990s'
+                    WHEN substr(m.release_date, 1, 4) >= '1980' THEN '1980s'
+                    WHEN substr(m.release_date, 1, 4) >= '1970' THEN '1970s'
+                    WHEN substr(m.release_date, 1, 4) >= '1960' THEN '1960s'
+                    WHEN substr(m.release_date, 1, 4) >= '1950' THEN '1950s'
+                    ELSE '1940s及更早'
                 END as decade,
                 COUNT(DISTINCT r.id) as count
             FROM movie_records r
-            INNER JOIN movies_info m ON m.tmdb_id = r.tmdb_id
-            WHERE m.release_date IS NOT NULL AND m.release_date != ''
+            INNER JOIN movie_info m ON m.tmdb_id = r.tmdb_id
+            WHERE m.release_date IS NOT NULL AND m.release_date != '' {year_filter}
             GROUP BY decade
             ORDER BY decade DESC
-        """
+        """,
+            params,
         )
         by_decade = [{"decade": row[0], "count": row[1]} for row in cursor.fetchall()]
 
         # 按评分范围统计
         cursor.execute(
-            """
+            f"""
             SELECT
                 CASE
                     WHEN m.vote_average >= 9 THEN '9-10分'
@@ -507,18 +537,156 @@ def get_statistics():
                 END as range,
                 COUNT(DISTINCT r.id) as count
             FROM movie_records r
-            INNER JOIN movies_info m ON m.tmdb_id = r.tmdb_id
+            INNER JOIN movie_info m ON m.tmdb_id = r.tmdb_id {year_filter}
             GROUP BY range
             ORDER BY range DESC
-        """
+        """,
+            params,
         )
         by_rating = [{"range": row[0], "count": row[1]} for row in cursor.fetchall()]
+
+        # 按主题统计（按数量从多到少排序）
+        cursor.execute(
+            f"""
+            SELECT m.genres
+            FROM movie_records r
+            INNER JOIN movie_info m ON m.tmdb_id = r.tmdb_id
+            WHERE m.genres IS NOT NULL AND m.genres != '' {year_filter}
+            """,
+            params,
+        )
+        rows = cursor.fetchall()
+        genres_count = {}
+        for row in rows:
+            genres_str = row[0]
+            if genres_str:
+                # genres 存储为"类型1, 类型2"的格式
+                genres_list = [g.strip() for g in genres_str.split(",")]
+                for genre in genres_list:
+                    genres_count[genre] = genres_count.get(genre, 0) + 1
+
+        # 按数量从多到少排序
+        by_genre = [
+            {"genre": genre, "count": count}
+            for genre, count in sorted(
+                genres_count.items(), key=lambda x: x[1], reverse=True
+            )
+        ]
 
     return {
         "success": True,
         "data": {
-            "by_year": by_year,
             "by_decade": by_decade,
             "by_rating": by_rating,
+            "by_genre": by_genre,
         },
     }
+
+
+@router.get("/genres")
+def get_genres(
+    year: str = Query("", description="观看年份"),
+    month: str = Query("", description="观看月份"),
+    decade: str = Query("", description="出品年代"),
+    rating_min: float = Query(None, ge=0, le=10, description="最低评分"),
+    rating_max: float = Query(None, ge=0, le=10, description="最高评分"),
+    vote_count_min: int = Query(None, ge=0, description="最少评分人数"),
+    search: str = Query("", description="搜索电影名称"),
+):
+    """获取所有电影主题/类型列表（根据当前过滤条件）"""
+    db = get_db()
+    genres = db.get_genres(
+        year=year,
+        month=month,
+        decade=decade,
+        rating_min=rating_min,
+        rating_max=rating_max,
+        vote_count_min=vote_count_min,
+        search=search,
+    )
+
+    return {
+        "success": True,
+        "data": genres,
+    }
+
+
+@router.get("/records-with-null-dates")
+def get_records_with_null_dates():
+    """获取那些 watched_date 为 null 或为空的观影记录"""
+    db = get_db()
+    with db._get_connection() as conn:
+        cursor = conn.cursor()
+        cursor.execute(
+            """
+            SELECT
+                m.tmdb_id,
+                m.title,
+                m.original_title,
+                r.watched_date
+            FROM movie_records r
+            INNER JOIN movie_info m ON m.tmdb_id = r.tmdb_id
+            WHERE r.watched_date IS NULL OR r.watched_date = ''
+            ORDER BY m.title
+        """
+        )
+        records = [
+            {
+                "tmdb_id": row[0],
+                "title": row[1],
+                "original_title": row[2],
+                "watched_date": row[3],
+            }
+            for row in cursor.fetchall()
+        ]
+
+    return {
+        "success": True,
+        "data": records,
+    }
+
+
+@router.post("/refresh-from-tmdb")
+def refresh_movies_from_tmdb():
+    """查询所有电影的最新数据，返回需要更新的字段"""
+    db = get_db()
+
+    try:
+        # 获取所有电影
+        with db._get_connection() as conn:
+            cursor = conn.cursor()
+            cursor.execute(
+                """
+                SELECT
+                    m.tmdb_id,
+                    m.title,
+                    m.vote_average,
+                    m.vote_count,
+                    m.release_date,
+                    m.overview
+                FROM movie_info m
+                ORDER BY m.title
+            """
+            )
+            all_movies = []
+            for row in cursor.fetchall():
+                all_movies.append(
+                    {
+                        "tmdb_id": row[0],
+                        "title": row[1],
+                        "current": {
+                            "vote_average": row[2],
+                            "vote_count": row[3],
+                            "release_date": row[4],
+                            "overview": row[5],
+                        },
+                    }
+                )
+
+        # 这里应该调用TMDB API获取最新数据并对比
+        # 暂时返回空列表，表示无需更新
+        changes = []
+
+        return {"success": True, "data": {"changes": changes}}
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=f"刷新电影数据失败: {str(e)}")

@@ -126,20 +126,6 @@
                   </div>
                 </div>
               </div>
-              <div class="menu-section">
-                <h3>指数分析</h3>
-                <div class="menu-items">
-                  <div class="menu-item" @click="switchPage('fund-index-stats')">
-                    <div class="menu-item-content">
-                      <el-icon><TrendCharts /></el-icon>
-                      <div>
-                        <span class="item-title">指数统计</span>
-                        <span class="item-desc">纳斯达克、标普等指数分析</span>
-                      </div>
-                    </div>
-                  </div>
-                </div>
-              </div>
             </div>
           </div>
           <!-- 电影 -->
@@ -184,6 +170,20 @@
                   </div>
                 </div>
               </div>
+              <div class="menu-section">
+                <h3>管理</h3>
+                <div class="menu-items">
+                  <div class="menu-item" @click="switchPage('movie-manage')">
+                    <div class="menu-item-content">
+                      <el-icon><Setting /></el-icon>
+                      <div>
+                        <span class="item-title">数据管理</span>
+                        <span class="item-desc">更新电影信息、管理影院</span>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              </div>
             </div>
           </div>
         </div>
@@ -208,8 +208,8 @@ import HeritageVisitStats from './heritage/components/VisitStats.vue'
 import HeritageManage from './heritage/components/ManagePage.vue'
 import FundApp from './fund/App.vue'
 import FundHoldings from './fund/components/HoldingsPage.vue'
-import IndexStats from './fund/IndexStats.vue'
 import MovieList from './movie/MovieList.vue'
+import MovieManage from './movie/MovieManage.vue'
 import Statistics from './movie/Statistics.vue'
 
 export default {
@@ -221,8 +221,8 @@ export default {
     HeritageManage,
     FundApp,
     FundHoldings,
-    IndexStats,
     MovieList,
+    MovieManage,
     Statistics,
     Star,
     Money,
@@ -250,8 +250,8 @@ export default {
       'fund-exchange': markRaw(FundApp),
       'fund-otc': markRaw(FundApp),
       'fund-holdings': markRaw(FundHoldings),
-      'fund-index-stats': markRaw(IndexStats),
       'movie-list': markRaw(MovieList),
+      'movie-manage': markRaw(MovieManage),
       'movie-statistics': markRaw(Statistics),
     }
 
@@ -263,8 +263,8 @@ export default {
       'fund-exchange': '场内基金 - Life Tracker',
       'fund-otc': '场外基金 - Life Tracker',
       'fund-holdings': '我的持有 - Life Tracker',
-      'fund-index-stats': '指数统计 - Life Tracker',
       'movie-list': '观影列表 - Life Tracker',
+      'movie-manage': '电影数据管理 - Life Tracker',
       'movie-statistics': '观影统计 - Life Tracker',
     }
 
@@ -276,8 +276,8 @@ export default {
       'fund-exchange': '/fund/exchange',
       'fund-otc': '/fund/otc',
       'fund-holdings': '/fund/holdings',
-      'fund-index-stats': '/fund/index-stats',
       'movie-list': '/movie/list',
+      'movie-manage': '/movie/manage',
       'movie-statistics': '/movie/statistics',
     }
 

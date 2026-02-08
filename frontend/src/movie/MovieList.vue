@@ -16,17 +16,29 @@
         <!-- 过滤控件 -->
         <div class="filter-bar">
           <div class="filter-row">
-            <!-- 时间过滤：级联选择器 -->
+            <!-- 时间过滤：粒度选择和级联选择器 -->
             <div class="filter-group">
               <span class="filter-label">观影时间</span>
+              <!-- 粒度切换选项 -->
+              <el-radio-group
+                v-model="dateGranularity"
+                @change="onDateGranularityChange"
+                size="small"
+                style="margin-right: 12px"
+              >
+                <el-radio value="year">按年</el-radio>
+                <el-radio value="month">按月</el-radio>
+              </el-radio-group>
+              <!-- 级联选择器 -->
               <el-cascader
                 v-model="dateFilterValue"
                 :options="dateFilterOptions"
                 :props="cascaderProps"
                 clearable
-                placeholder="选择年/月/日"
+                :placeholder="dateGranularity === 'year' ? '选择年份' : '选择年/月'"
                 @change="onDateFilterChange"
-                style="width: 220px"
+                :max-collapse-tags="1"
+                style="width: 180px"
               />
               <!-- 快速过滤标签 -->
               <div class="quick-date-filters">
@@ -51,6 +63,11 @@
             <!-- 评分人数 -->
             <el-select v-model="filters.vote_count_min" @change="onVoteCountChange" placeholder="评分人数" clearable style="width: 130px">
               <el-option v-for="v in voteCountOptions" :key="v.value" :label="v.label" :value="v.value" />
+            </el-select>
+
+            <!-- 电影主题/类型 -->
+            <el-select v-model="filters.genres" @change="onGenresChange" placeholder="电影主题" clearable style="width: 150px">
+              <el-option v-for="g in genresList" :key="g" :label="g" :value="g" />
             </el-select>
 
             <!-- 搜索 -->
@@ -131,6 +148,7 @@
             v-for="record in records"
             :key="`${record.tmdb_id}-${record.watched_date}`"
             :record="record"
+            :cinemas="cinemas"
             @edit-date="handleEditDate"
             @delete="handleDeleteRecord"
           />
@@ -174,8 +192,8 @@
         <!-- 搜索模式选择 -->
         <div class="search-mode-section">
           <el-radio-group v-model="searchMode" size="small">
-            <el-radio label="name">按名称搜索</el-radio>
-            <el-radio label="id">按ID搜索</el-radio>
+            <el-radio value="name">按名称搜索</el-radio>
+            <el-radio value="id">按ID搜索</el-radio>
           </el-radio-group>
         </div>
 
@@ -277,7 +295,9 @@ export default {
     const loading = ref(false)
     const records = ref([])
     const years = ref([])
+    const cinemas = ref([])
     const months = ref([])
+    const monthsByYear = ref({}) // 按年份存储的月份映射
     const decades = ref([])
     const stats = ref({ total: 0 })
     const currentPage = ref(1)
@@ -296,6 +316,7 @@ export default {
       rating_min: null,
       rating_max: null,
       vote_count_min: null,
+      genres: '',
       search: '',
       sort_by: 'watched_date_desc',
       sort_order: 'desc',
@@ -305,6 +326,7 @@ export default {
     // 新增：时间过滤相关
     const dateFilterValue = ref([]) // 级联选择器的值，例如 [2015, 6, 22]
     const dateFilterOptions = ref([]) // 级联选择器的选项
+    const dateGranularity = ref('month') // 时间粒度：'year' 或 'month'
     const cascaderProps = {
       value: 'value',
       label: 'label',
@@ -347,6 +369,9 @@ export default {
       { value: 'vote_count_asc', label: '评分人数 ↑' }
     ]
 
+    // 电影主题/类型列表
+    const genresList = ref([])
+
     // 编辑日期相关
     const editDateDialogVisible = ref(false)
     const editingRecord = ref(null)
@@ -382,6 +407,7 @@ export default {
       if (filters.rating_min !== null) params.rating_min = filters.rating_min
       if (filters.rating_max !== null) params.rating_max = filters.rating_max
       if (filters.vote_count_min !== null) params.vote_count_min = filters.vote_count_min
+      if (filters.genres) params.genres = filters.genres
       if (filters.search) params.search = filters.search
       if (filters.multipleWatch) params.multiple_watch = true
       return params
@@ -417,10 +443,58 @@ export default {
           decades.value = decadesRes.data.data.filter(d => d)
         }
 
+        // 为每个年份获取该年份的月份（实现联动）
+        await fetchMonthsForEachYear()
+
         // 构建级联选择器的选项
         buildDateFilterOptions()
       } catch (error) {
         console.error('获取筛选选项失败:', error)
+      }
+    }
+
+    // 为每个年份获取该年份的月份
+    const fetchMonthsForEachYear = async () => {
+      const monthsMap = {}
+
+      // 并行获取每个年份的月份
+      const promises = years.value.map(year =>
+        (async () => {
+          const params = buildFilterParams()
+          params.year = year
+          delete params.month
+
+          try {
+            const res = await movieAPI.getMonths(params)
+            if (res.data.success) {
+              monthsMap[year] = res.data.data.filter(m => m)
+            } else {
+              monthsMap[year] = []
+            }
+          } catch (error) {
+            console.warn(`获取年份 ${year} 的月份失败:`, error)
+            monthsMap[year] = []
+          }
+        })()
+      )
+
+      await Promise.all(promises)
+      monthsByYear.value = monthsMap
+    }
+
+    // 获取电影主题/类型列表
+    const fetchGenres = async () => {
+      const params = buildFilterParams()
+      // 排除genres参数，因为我们要获取所有可用的genres
+      delete params.genres
+
+      try {
+        const res = await movieAPI.getGenres(params)
+        if (res.data.success) {
+          genresList.value = res.data.data || []
+        }
+      } catch (error) {
+        console.error('获取主题列表失败:', error)
       }
     }
 
@@ -434,23 +508,21 @@ export default {
           children: []
         }
 
-        // 添加该年份的所有月份
-        for (const month of months.value) {
-          const monthOption = {
-            value: parseInt(month),
-            label: `${month}月`,
-            children: []
-          }
+        // 如果粒度是"月"，则添加月份子选项
+        if (dateGranularity.value === 'month') {
+          // 对于每个年份，只添加该年份实际存在的月份
+          // 这里需要通过API获取该年份的月份，但为了简化，
+          // 我们使用一个变量来存储年份对应的月份映射
+          const monthsForThisYear = monthsByYear.value[year] || months.value
 
-          // 为每个月份添加1-31日的选项
-          for (let day = 1; day <= 31; day++) {
-            monthOption.children.push({
-              value: day,
-              label: `${day}日`
-            })
-          }
+          for (const month of monthsForThisYear) {
+            const monthOption = {
+              value: parseInt(month),
+              label: `${month}月`
+            }
 
-          yearOption.children.push(monthOption)
+            yearOption.children.push(monthOption)
+          }
         }
 
         options.push(yearOption)
@@ -474,12 +546,19 @@ export default {
     const onDecadeChange = () => {
       currentPage.value = 1
       fetchFilterOptions('decade')
+      fetchGenres()
       fetchRecords()
     }
 
     const onVoteCountChange = () => {
       currentPage.value = 1
       fetchFilterOptions('vote_count')
+      fetchGenres()
+      fetchRecords()
+    }
+
+    const onGenresChange = () => {
+      currentPage.value = 1
       fetchRecords()
     }
 
@@ -489,6 +568,7 @@ export default {
       searchTimer = setTimeout(() => {
         currentPage.value = 1
         fetchFilterOptions('search')
+        fetchGenres()
         fetchRecords()
       }, 300)
     }
@@ -498,6 +578,7 @@ export default {
       filters.rating_max = ratingRange.value[1]
       currentPage.value = 1
       fetchFilterOptions('rating')
+      fetchGenres()
       fetchRecords()
     }
 
@@ -512,6 +593,8 @@ export default {
 
     const resetFilters = () => {
       // 重置所有筛选条件
+      dateFilterValue.value = []
+      dateGranularity.value = 'month'
       filters.year = ''
       filters.month = ''
       filters.day = ''
@@ -519,6 +602,7 @@ export default {
       filters.rating_min = null
       filters.rating_max = null
       filters.vote_count_min = null
+      filters.genres = ''
       filters.search = ''
       filters.sort_by = 'watched_date_desc'
       filters.sort_order = 'desc'
@@ -526,6 +610,7 @@ export default {
       ratingRange.value = [0, 10]
       currentPage.value = 1
       fetchFilterOptions()
+      fetchGenres()
       fetchRecords()
     }
 
@@ -540,6 +625,17 @@ export default {
       fetchRecords()
     }
 
+    // 新增：处理时间粒度变化
+    const onDateGranularityChange = () => {
+      dateFilterValue.value = []
+      filters.year = ''
+      filters.month = ''
+      filters.day = ''
+      currentPage.value = 1
+      fetchFilterOptions('date')
+      fetchRecords()
+    }
+
     // 新增：处理级联选择器变化
     const onDateFilterChange = (value) => {
       if (!value || value.length === 0) {
@@ -547,21 +643,24 @@ export default {
         filters.year = ''
         filters.month = ''
         filters.day = ''
-      } else if (value.length === 1) {
-        // 只选择年份
+      } else if (dateGranularity.value === 'year') {
+        // 按年粒度：只接受年份
         filters.year = String(value[0])
         filters.month = ''
         filters.day = ''
-      } else if (value.length === 2) {
-        // 选择年份和月份
-        filters.year = String(value[0])
-        filters.month = String(value[1]).padStart(2, '0')
-        filters.day = ''
-      } else if (value.length === 3) {
-        // 选择年月日 - 显示该日期的所有观影记录
-        filters.year = String(value[0])
-        filters.month = String(value[1]).padStart(2, '0')
-        filters.day = String(value[2]).padStart(2, '0')
+      } else if (dateGranularity.value === 'month') {
+        // 按月粒度：接受年份和月份
+        if (value.length === 1) {
+          // 只选择年份
+          filters.year = String(value[0])
+          filters.month = ''
+          filters.day = ''
+        } else if (value.length >= 2) {
+          // 选择年份和月份（精确到月）
+          filters.year = String(value[0])
+          filters.month = String(value[1]).padStart(2, '0')
+          filters.day = ''
+        }
       }
       currentPage.value = 1
       fetchFilterOptions('date')
@@ -689,6 +788,7 @@ export default {
           rating_min: filters.rating_min || undefined,
           rating_max: filters.rating_max || undefined,
           vote_count_min: filters.vote_count_min || undefined,
+          genres: filters.genres || undefined,
           search: filters.search || undefined,
           sort_by: sortBy,
           sort_order: sortOrder,
@@ -706,9 +806,23 @@ export default {
       }
     }
 
+    // 加载影院列表
+    const fetchCinemas = async () => {
+      try {
+        const res = await movieAPI.getCinemas({ limit: 1000 })
+        if (res.data.success) {
+          cinemas.value = res.data.data
+        }
+      } catch (error) {
+        console.error('加载影院列表失败:', error)
+      }
+    }
+
     onMounted(() => {
       fetchFilterOptions()
+      fetchGenres()
       fetchStats()
+      fetchCinemas()
       fetchRecords()
     })
 
@@ -738,7 +852,9 @@ export default {
         }
       } catch (error) {
         console.error('更新日期失败:', error)
-        ElMessage.error('更新失败')
+        // 显示错误信息
+        const errorMsg = error.response?.data?.detail || '更新失败'
+        ElMessage.error(errorMsg)
       } finally {
         saving.value = false
       }
@@ -914,8 +1030,10 @@ export default {
     return {
       loading,
       records,
+      cinemas,
       years,
       months,
+      monthsByYear,
       decades,
       stats,
       currentPage,
@@ -929,8 +1047,10 @@ export default {
       // 新增：时间过滤
       dateFilterValue,
       dateFilterOptions,
+      dateGranularity,
       cascaderProps,
       quickDateTags,
+      onDateGranularityChange,
       onDateFilterChange,
       setDateWithoutYear,
       isDateTagActive,
@@ -939,6 +1059,7 @@ export default {
       onMonthChange,
       onDecadeChange,
       onVoteCountChange,
+      onGenresChange,
       onSortChange,
       onMultipleWatchChange,
       onSearch,
@@ -946,6 +1067,8 @@ export default {
       clearRatingFilter,
       resetFilters,
       fetchRecords,
+      fetchGenres,
+      genresList,
       // 编辑日期
       editDateDialogVisible,
       editingRecord,

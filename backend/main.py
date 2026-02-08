@@ -12,7 +12,9 @@ from .heritage.container import container as heritage_container
 from .heritage.schemas import HealthResponse
 from .movie.tmdb_client import TMDBClient  # noqa: E402
 from .router import fund_router, heritage_router, movie_router  # noqa: E402
+from .router.cinema_router import router as cinema_router  # noqa: E402
 from .router.llm_router import router as llm_router  # noqa: E402
+from .router.movie_admin_router import router as movie_admin_router  # noqa: E402
 
 
 @asynccontextmanager
@@ -49,6 +51,8 @@ app.add_middleware(
 app.include_router(heritage_router)
 app.include_router(fund_router)
 app.include_router(movie_router)
+app.include_router(movie_admin_router)
+app.include_router(cinema_router)
 app.include_router(llm_router)
 
 
