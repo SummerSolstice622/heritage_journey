@@ -296,7 +296,9 @@ export const movieAPI = {
   // ======== 影院管理 API ========
   // 获取影院列表
   getCinemas(params = {}) {
-    return api.get('/movie/cinemas', { params })
+    // 如果没有指定 limit，则默认使用 10000 以获取所有影院
+    const finalParams = { limit: 10000, ...params }
+    return api.get('/movie/cinemas', { params: finalParams })
   },
 
   // 创建影院

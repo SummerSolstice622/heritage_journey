@@ -806,10 +806,23 @@ export default {
       }
     }
 
+    // 加载影院列表
+    const fetchCinemas = async () => {
+      try {
+        const res = await movieAPI.getCinemas({ limit: 1000 })
+        if (res.data.success) {
+          cinemas.value = res.data.data
+        }
+      } catch (error) {
+        console.error('加载影院列表失败:', error)
+      }
+    }
+
     onMounted(() => {
       fetchFilterOptions()
       fetchGenres()
       fetchStats()
+      fetchCinemas()
       fetchRecords()
     })
 

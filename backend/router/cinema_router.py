@@ -7,7 +7,7 @@ from typing import Optional
 from fastapi import APIRouter, HTTPException, Query
 from pydantic import BaseModel
 
-router = APIRouter(prefix="/api/movie", tags=["movie-cinema"])
+router = APIRouter(prefix="/movie", tags=["movie-cinema"])
 
 
 def get_db():
@@ -43,7 +43,7 @@ class Cinema(BaseModel):
 def list_cinemas(
     city: str = Query("", description="按城市筛选"),
     page: int = Query(1, ge=1),
-    limit: int = Query(20, ge=1, le=100),
+    limit: int = Query(20, ge=1, le=10000),
 ):
     """获取影院列表"""
     db = get_db()

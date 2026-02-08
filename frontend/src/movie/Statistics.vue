@@ -59,7 +59,7 @@ export default {
   components: { HeaderCard },
   setup() {
     const currentTab = ref('by-decade')
-    const selectedYear = ref('')
+    const selectedYear = ref('') // 默认为全部年份
     const yearlyStats = ref([])
     const filteredStats = ref({ by_decade: [], by_rating: [], by_genre: [] })
 
@@ -81,6 +81,8 @@ export default {
         const resYearly = await movieAPI.getStatisticsYearly()
         if (resYearly.data.success) {
           yearlyStats.value = resYearly.data.data
+          // 等待DOM更新后再渲染
+          await new Promise(resolve => setTimeout(resolve, 50))
           renderYearChart()
         }
 
@@ -90,9 +92,8 @@ export default {
           filteredStats.value = res.data.data
 
           // 重新渲染当前tab
-          setTimeout(() => {
-            renderCharts()
-          }, 0)
+          await new Promise(resolve => setTimeout(resolve, 50))
+          renderCharts()
         }
       } catch (error) {
         console.error('获取统计数据失败:', error)
@@ -280,8 +281,8 @@ export default {
     const onTabChange = () => {}
     // Tab 变化由 watch 处理
 
-    onMounted(() => {
-      initCharts()
+    onMounted(async () => {
+      await initCharts()
     })
 
     // 监听年份变化
@@ -291,20 +292,18 @@ export default {
         const res = await movieAPI.getStatistics({ year: selectedYear.value })
         if (res.data.success) {
           filteredStats.value = res.data.data
-          setTimeout(() => {
-            renderCharts()
-          }, 0)
+          await new Promise(resolve => setTimeout(resolve, 50))
+          renderCharts()
         }
       } catch (error) {
         console.error('获取统计数据失败:', error)
       }
-    }, { immediate: true })
+    }, { immediate: false })
 
     // 监听tab切换，重新渲染图表
-    watch(currentTab, () => {
-      setTimeout(() => {
-        renderCharts()
-      }, 100)
+    watch(currentTab, async () => {
+      await new Promise(resolve => setTimeout(resolve, 100))
+      renderCharts()
     })
 
     return {

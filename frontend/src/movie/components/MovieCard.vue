@@ -70,7 +70,7 @@
             </span>
           </div>
           <div class="action-buttons">
-            <el-button type="primary" size="small" @click="showCinemaDialog = true">影院观看</el-button>
+            <el-button type="primary" size="small" @click="openCinemaDialog">影院观看</el-button>
           </div>
         </div>
       </div>
@@ -78,11 +78,11 @@
   </div>
 
     <!-- 影院选择对话框 -->
-    <el-dialog v-model="showCinemaDialog" title="选择影院" width="40%">
+    <el-dialog v-model="showCinemaDialog" title="选择影院" width="40%" @close="closeCinemaDialog">
       <div class="cinema-selector">
         <div class="selector-group">
           <label>城市：</label>
-          <el-select v-model="selectedCity" placeholder="选择城市">
+          <el-select v-model="selectedCity" placeholder="选择城市" filterable>
             <el-option
               v-for="city in availableCities"
               :key="city"
@@ -93,7 +93,7 @@
         </div>
         <div class="selector-group" v-if="selectedCity">
           <label>影院：</label>
-          <el-select v-model="selectedCinema" placeholder="选择影院">
+          <el-select v-model="selectedCinema" placeholder="选择影院" filterable>
             <el-option
               v-for="cinema in filteredCinemas"
               :key="cinema.id"
@@ -104,7 +104,7 @@
         </div>
       </div>
       <template #footer>
-        <el-button @click="showCinemaDialog = false">取消</el-button>
+        <el-button @click="closeCinemaDialog">取消</el-button>
         <el-button type="primary" @click="saveCinemaRecord" :disabled="!selectedCinema">保存</el-button>
       </template>
     </el-dialog>
@@ -203,6 +203,18 @@ export default {
       emit('delete', props.record)
     }
 
+    const openCinemaDialog = () => {
+      selectedCity.value = '上海'  // 默认选择上海
+      selectedCinema.value = null   // 清空之前的选择
+      showCinemaDialog.value = true
+    }
+
+    const closeCinemaDialog = () => {
+      showCinemaDialog.value = false
+      selectedCity.value = ''
+      selectedCinema.value = null
+    }
+
     const availableCities = computed(() => {
       const cities = new Set(props.cinemas.map(c => c.city))
       return Array.from(cities).sort()
@@ -221,9 +233,7 @@ export default {
         // 这里应该调用API保存影院观影记录
         // 暂时先关闭对话框，显示成功消息
         ElMessage.success(`已记录在 ${selectedCinema.value.name} 观看`)
-        showCinemaDialog.value = false
-        selectedCity.value = ''
-        selectedCinema.value = null
+        closeCinemaDialog()
       } catch (error) {
         ElMessage.error('保存失败')
       }
@@ -238,6 +248,8 @@ export default {
       handleImageError,
       handleEditDate,
       handleDelete,
+      openCinemaDialog,
+      closeCinemaDialog,
       showCinemaDialog,
       selectedCity,
       selectedCinema,
