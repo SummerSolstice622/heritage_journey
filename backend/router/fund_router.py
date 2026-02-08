@@ -23,7 +23,6 @@ from backend.fund.utils.return_calculator import (
     get_month_date_range,
     get_year_date_range,
 )
-from backend.fund.yfinance_client import get_yfinance_client
 
 router = APIRouter(prefix="/fund", tags=["基金管理"])
 
@@ -676,75 +675,3 @@ def get_daily_change():
         }
     except Exception as e:
         raise HTTPException(status_code=500, detail=f"计算日涨幅失败: {str(e)}")
-
-
-# ==================== 指数统计相关端点 ====================
-
-
-@router.get("/index/list")
-async def get_supported_indices():
-    """获取支持的指数列表"""
-    try:
-        client = get_yfinance_client()
-        indices_dict = client.get_supported_indices()
-
-        # 如果返回的是错误（dict中有'error'字段），直接返回错误
-        if "error" in indices_dict:
-            return {"success": False, "error": indices_dict["error"]}
-
-        return {
-            "success": True,
-            "data": [
-                {
-                    "symbol": symbol,
-                    "name": info["name"],
-                    "display": info["display"],
-                    "description": info["description"],
-                }
-                for symbol, info in indices_dict.items()
-            ],
-        }
-    except Exception as e:
-        raise HTTPException(status_code=500, detail=f"获取指数列表失败: {str(e)}")
-
-
-@router.get("/index/data")
-async def get_index_data(
-    symbol: str = Query(..., description="指数代码，如^GSPC"),
-    start_date: Optional[str] = Query(None, description="开始日期 YYYY-MM-DD"),
-    end_date: Optional[str] = Query(None, description="结束日期 YYYY-MM-DD"),
-):
-    """获取指数历史数据"""
-    try:
-        client = get_yfinance_client()
-        result = await client.get_index_data(symbol, start_date, end_date)
-
-        if not result.get("success"):
-            raise HTTPException(
-                status_code=400, detail=result.get("error", "获取数据失败")
-            )
-
-        return {"success": True, "data": result}
-    except Exception as e:
-        raise HTTPException(status_code=500, detail=f"获取指数数据失败: {str(e)}")
-
-
-@router.get("/index/stats")
-async def get_index_stats(
-    symbol: str = Query(..., description="指数代码"),
-    start_date: Optional[str] = Query(None, description="开始日期 YYYY-MM-DD"),
-    end_date: Optional[str] = Query(None, description="结束日期 YYYY-MM-DD"),
-):
-    """获取指数统计信息（年度、月度收益率等）"""
-    try:
-        client = get_yfinance_client()
-        result = await client.get_index_stats(symbol, start_date, end_date)
-
-        if not result.get("success"):
-            raise HTTPException(
-                status_code=400, detail=result.get("error", "获取统计失败")
-            )
-
-        return {"success": True, "data": result}
-    except Exception as e:
-        raise HTTPException(status_code=500, detail=f"获取指数统计失败: {str(e)}")

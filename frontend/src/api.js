@@ -205,6 +205,11 @@ export const movieAPI = {
     return api.get('/movie/decades', { params })
   },
 
+  // 获取所有电影主题/类型（支持联动筛选）
+  getGenres(params = {}) {
+    return api.get('/movie/genres', { params })
+  },
+
   // 获取观影统计
   getStats() {
     return api.get('/movie/stats')
@@ -263,7 +268,75 @@ export const movieAPI = {
   },
 
   // 获取观影统计数据
-  getStatistics() {
-    return api.get('/movie/statistics')
+  getStatistics(params = {}) {
+    return api.get('/movie/statistics', { params })
+  },
+
+  // 获取历年观影统计（单独接口）
+  getStatisticsYearly() {
+    return api.get('/movie/statistics-yearly')
+  },
+
+  // 获取那些 watched_date 为 null 的观影记录
+  getRecordsWithNullDates() {
+    return api.get('/movie/records-with-null-dates')
+  },
+
+  // ======== 电影管理 API ========
+  // 从TMDB刷新电影信息
+  refreshMoviesFromTMDB(data) {
+    return api.post('/movie/refresh-from-tmdb', data)
+  },
+
+  // 确认并执行电影数据更新
+  confirmTMDBUpdate(data) {
+    return api.post('/movie/confirm-tmdb-update', data)
+  },
+
+  // ======== 影院管理 API ========
+  // 获取影院列表
+  getCinemas(params = {}) {
+    return api.get('/movie/cinemas', { params })
+  },
+
+  // 创建影院
+  createCinema(data) {
+    return api.post('/movie/cinemas', data)
+  },
+
+  // 获取影院详情
+  getCinema(cinemaId) {
+    return api.get(`/movie/cinemas/${cinemaId}`)
+  },
+
+  // 更新影院信息
+  updateCinema(cinemaId, data) {
+    return api.put(`/movie/cinemas/${cinemaId}`, data)
+  },
+
+  // 删除影院
+  deleteCinema(cinemaId) {
+    return api.delete(`/movie/cinemas/${cinemaId}`)
+  },
+
+  // ======== 影院观影记录 API ========
+  // 创建影院观影记录
+  createCinemaRecord(data) {
+    return api.post('/movie/cinema-records', data)
+  },
+
+  // 获取影院观影记录
+  getCinemaRecords(params = {}) {
+    return api.get('/movie/cinema-records', { params })
+  },
+
+  // 更新影院观影记录
+  updateCinemaRecord(recordId, data) {
+    return api.put(`/movie/cinema-records/${recordId}`, data)
+  },
+
+  // 删除影院观影记录
+  deleteCinemaRecord(recordId) {
+    return api.delete(`/movie/cinema-records/${recordId}`)
   }
 }

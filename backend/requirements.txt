@@ -17,4 +17,3 @@ isort
 aiohttp
 httpx
 python-dotenv
-yfinance
