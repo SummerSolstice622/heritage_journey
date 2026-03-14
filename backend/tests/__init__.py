@@ -1,1 +1,1 @@
-# Tests package
+# Heritage tests package

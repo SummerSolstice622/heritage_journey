@@ -75,117 +75,6 @@
               </div>
             </div>
           </div>
-          <!-- 基金 -->
-          <div
-            class="nav-category"
-            :class="{ active: activeCategory === 'fund' }"
-            @mouseenter="activeCategory = 'fund'"
-            @mouseleave="activeCategory = ''"
-          >
-            <span class="nav-category-label">
-              <el-icon><Money /></el-icon>
-              基金净值
-              <el-icon class="arrow"><ArrowDown /></el-icon>
-            </span>
-            <!-- 下拉菜单 -->
-            <div v-if="activeCategory === 'fund'" class="dropdown-menu dropdown-menu-right">
-              <div class="menu-section">
-                <h3>基金查询</h3>
-                <div class="menu-items">
-                  <div class="menu-item" @click="switchPage('fund-exchange')">
-                    <div class="menu-item-content">
-                      <el-icon><Histogram /></el-icon>
-                      <div>
-                        <span class="item-title">场内基金</span>
-                        <span class="item-desc">ETF 指数基金</span>
-                      </div>
-                    </div>
-                  </div>
-                  <div class="menu-item" @click="switchPage('fund-otc')">
-                    <div class="menu-item-content">
-                      <el-icon><PieChart /></el-icon>
-                      <div>
-                        <span class="item-title">场外基金</span>
-                        <span class="item-desc">普通场外指数基金</span>
-                      </div>
-                    </div>
-                  </div>
-                </div>
-              </div>
-              <div class="menu-section">
-                <h3>我的持仓</h3>
-                <div class="menu-items">
-                  <div class="menu-item" @click="switchPage('fund-holdings')">
-                    <div class="menu-item-content">
-                      <el-icon><Wallet /></el-icon>
-                      <div>
-                        <span class="item-title">我的持有</span>
-                        <span class="item-desc">管理持有基金和收益</span>
-                      </div>
-                    </div>
-                  </div>
-                </div>
-              </div>
-            </div>
-          </div>
-          <!-- 电影 -->
-          <div
-            class="nav-category"
-            :class="{ active: activeCategory === 'movie' }"
-            @mouseenter="activeCategory = 'movie'"
-            @mouseleave="activeCategory = ''"
-          >
-            <span class="nav-category-label">
-              <el-icon><Film /></el-icon>
-              电影
-              <el-icon class="arrow"><ArrowDown /></el-icon>
-            </span>
-            <!-- 下拉菜单 -->
-            <div v-if="activeCategory === 'movie'" class="dropdown-menu dropdown-menu-right">
-              <div class="menu-section">
-                <h3>观影记录</h3>
-                <div class="menu-items">
-                  <div class="menu-item" @click="switchPage('movie-list')">
-                    <div class="menu-item-content">
-                      <el-icon><VideoCamera /></el-icon>
-                      <div>
-                        <span class="item-title">观影列表</span>
-                        <span class="item-desc">查看我看过的电影</span>
-                      </div>
-                    </div>
-                  </div>
-                </div>
-              </div>
-              <div class="menu-section">
-                <h3>统计分析</h3>
-                <div class="menu-items">
-                  <div class="menu-item" @click="switchPage('movie-statistics')">
-                    <div class="menu-item-content">
-                      <el-icon><TrendCharts /></el-icon>
-                      <div>
-                        <span class="item-title">观看统计</span>
-                        <span class="item-desc">观影趋势与数据分析</span>
-                      </div>
-                    </div>
-                  </div>
-                </div>
-              </div>
-              <div class="menu-section">
-                <h3>管理</h3>
-                <div class="menu-items">
-                  <div class="menu-item" @click="switchPage('movie-manage')">
-                    <div class="menu-item-content">
-                      <el-icon><Setting /></el-icon>
-                      <div>
-                        <span class="item-title">数据管理</span>
-                        <span class="item-desc">更新电影信息、管理影院</span>
-                      </div>
-                    </div>
-                  </div>
-                </div>
-              </div>
-            </div>
-          </div>
         </div>
       </div>
     </nav>
@@ -199,18 +88,13 @@
 
 <script>
 import { ref, computed, markRaw } from 'vue'
-import { Star, Money, ArrowDown, List, Location, TrendCharts, Histogram, PieChart, Wallet, Film, VideoCamera, Setting } from '@element-plus/icons-vue'
+import { Star, ArrowDown, List, Location, TrendCharts } from '@element-plus/icons-vue'
 
 // 导入子页面组件
-import HeritageApp from './heritage/App.vue'
-import HeritageCountries from './heritage/components/CountryStats.vue'
-import HeritageVisitStats from './heritage/components/VisitStats.vue'
-import HeritageManage from './heritage/components/ManagePage.vue'
-import FundApp from './fund/App.vue'
-import FundHoldings from './fund/components/HoldingsPage.vue'
-import MovieList from './movie/MovieList.vue'
-import MovieManage from './movie/MovieManage.vue'
-import Statistics from './movie/Statistics.vue'
+import HeritageApp from './HeritageApp.vue'
+import HeritageCountries from './components/CountryStats.vue'
+import HeritageVisitStats from './components/VisitStats.vue'
+import HeritageManage from './components/ManagePage.vue'
 
 export default {
   name: 'App',
@@ -219,23 +103,11 @@ export default {
     HeritageCountries,
     HeritageVisitStats,
     HeritageManage,
-    FundApp,
-    FundHoldings,
-    MovieList,
-    MovieManage,
-    Statistics,
     Star,
-    Money,
     ArrowDown,
     List,
     Location,
-    TrendCharts,
-    Histogram,
-    PieChart,
-    Wallet,
-    Film,
-    VideoCamera,
-    Setting
+    TrendCharts
   },
   setup() {
     const currentPage = ref('heritage')
@@ -247,12 +119,6 @@ export default {
       'heritage-countries': markRaw(HeritageCountries),
       'heritage-visit-stats': markRaw(HeritageVisitStats),
       'heritage-manage': markRaw(HeritageManage),
-      'fund-exchange': markRaw(FundApp),
-      'fund-otc': markRaw(FundApp),
-      'fund-holdings': markRaw(FundHoldings),
-      'movie-list': markRaw(MovieList),
-      'movie-manage': markRaw(MovieManage),
-      'movie-statistics': markRaw(Statistics),
     }
 
     const pageTitles = {
@@ -260,12 +126,6 @@ export default {
       'heritage-countries': '地区统计 - Life Tracker',
       'heritage-visit-stats': '到访统计 - Life Tracker',
       'heritage-manage': '遗产管理 - Life Tracker',
-      'fund-exchange': '场内基金 - Life Tracker',
-      'fund-otc': '场外基金 - Life Tracker',
-      'fund-holdings': '我的持有 - Life Tracker',
-      'movie-list': '观影列表 - Life Tracker',
-      'movie-manage': '电影数据管理 - Life Tracker',
-      'movie-statistics': '观影统计 - Life Tracker',
     }
 
     const pagePaths = {
@@ -273,12 +133,6 @@ export default {
       'heritage-countries': '/heritage/country-stats',
       'heritage-visit-stats': '/heritage/visit-stats',
       'heritage-manage': '/heritage/manage',
-      'fund-exchange': '/fund/exchange',
-      'fund-otc': '/fund/otc',
-      'fund-holdings': '/fund/holdings',
-      'movie-list': '/movie/list',
-      'movie-manage': '/movie/manage',
-      'movie-statistics': '/movie/statistics',
     }
 
     const currentPageComponent = computed(() => {
@@ -288,14 +142,7 @@ export default {
     const switchPage = (pageId) => {
       activeCategory.value = ''
       currentPage.value = pageId
-
-      if (pageId === 'fund-exchange') {
-        pageType.value = 'exchange'
-      } else if (pageId === 'fund-otc') {
-        pageType.value = 'otc'
-      } else {
-        pageType.value = ''
-      }
+      pageType.value = ''
 
       const path = pagePaths[pageId] || '/'
       const title = pageTitles[pageId] || '生活记录'
@@ -316,11 +163,6 @@ export default {
       for (const [pageId, pagePath] of Object.entries(pagePaths)) {
         if (path === pagePath) {
           currentPage.value = pageId
-          if (pageId === 'fund-exchange') {
-            pageType.value = 'exchange'
-          } else if (pageId === 'fund-otc') {
-            pageType.value = 'otc'
-          }
           document.title = pageTitles[pageId] || '生活记录'
           return
         }
@@ -376,7 +218,6 @@ html, body {
 /* 过滤栏、表格等控件透明底色 */
 .filter-bar,
 .result-bar,
-.fund-table,
 .el-table,
 .pagination-bar,
 .settings-form,
