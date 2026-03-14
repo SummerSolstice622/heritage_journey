@@ -122,10 +122,10 @@ export default {
     }
 
     const pageTitles = {
-      'heritage': '世界遗产 - Life Tracker',
-      'heritage-countries': '地区统计 - Life Tracker',
-      'heritage-visit-stats': '到访统计 - Life Tracker',
-      'heritage-manage': '遗产管理 - Life Tracker',
+      'heritage': '世界遗产 - Heritage Journey',
+      'heritage-countries': '地区统计 - Heritage Journey',
+      'heritage-visit-stats': '到访统计 - Heritage Journey',
+      'heritage-manage': '遗产管理 - Heritage Journey',
     }
 
     const pagePaths = {

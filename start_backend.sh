@@ -8,7 +8,7 @@ BACKEND_DIR="$PROJECT_ROOT/backend"
 
 # 打印启动信息
 echo "=========================================="
-echo "Life Tracker Backend Startup"
+echo "Heritage Journey Backend Startup"
 echo "=========================================="
 echo "Project Root: $PROJECT_ROOT"
 echo "Backend Dir: $BACKEND_DIR"

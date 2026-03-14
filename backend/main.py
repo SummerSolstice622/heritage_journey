@@ -8,8 +8,8 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
 from .container import container as heritage_container
-from .schemas import HealthResponse
 from .router import router as heritage_router  # noqa: E402
+from .schemas import HealthResponse
 
 
 @asynccontextmanager
@@ -22,7 +22,7 @@ async def lifespan(app: FastAPI):
 
 
 app = FastAPI(
-    title="Life Tracker API",
+    title="Heritage Journey API",
     description="世界遗产浏览器后端 API",
     version="1.0.0",
     docs_url="/docs",
