@@ -5,7 +5,6 @@
       <div class="nav-container">
         <div class="nav-brand">
           <span class="brand-icon">🌍</span>
-          <h1>生活记录</h1>
         </div>
         <div class="nav-links">
           <!-- Tab按钮 - 遗产列表 -->
