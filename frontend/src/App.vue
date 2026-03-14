@@ -8,79 +8,48 @@
           <h1>生活记录</h1>
         </div>
         <div class="nav-links">
-          <!-- 世界遗产 -->
+          <!-- Tab按钮 - 遗产列表 -->
           <div
             class="nav-category"
-            :class="{ active: activeCategory === 'heritage' }"
-            @mouseenter="activeCategory = 'heritage'"
-            @mouseleave="activeCategory = ''"
+            :class="{ active: currentPage === 'heritage' }"
+            @click="switchPage('heritage')"
           >
-            <span class="nav-category-label">
-              <el-icon><Star /></el-icon>
-              世界遗产
-              <el-icon class="arrow"><ArrowDown /></el-icon>
-            </span>
-            <!-- 下拉菜单 -->
-            <div v-if="activeCategory === 'heritage'" class="dropdown-menu dropdown-menu-center">
-              <div class="menu-section">
-                <h3>遗产浏览</h3>
-                <div class="menu-items">
-                  <div class="menu-item" @click="switchPage('heritage')">
-                    <div class="menu-item-content">
-                      <el-icon><List /></el-icon>
-                      <div>
-                        <span class="item-title">遗产列表</span>
-                        <span class="item-desc">浏览全球世界遗产</span>
-                      </div>
-                    </div>
-                  </div>
-                  <div class="menu-item" @click="switchPage('heritage-countries')">
-                    <div class="menu-item-content">
-                      <el-icon><Location /></el-icon>
-                      <div>
-                        <span class="item-title">地区统计</span>
-                        <span class="item-desc">按国家查看遗产分布</span>
-                      </div>
-                    </div>
-                  </div>
-                </div>
-              </div>
-              <div class="menu-section">
-                <h3>我的到访</h3>
-                <div class="menu-items">
-                  <div class="menu-item" @click="switchPage('heritage-visit-stats')">
-                    <div class="menu-item-content">
-                      <el-icon><TrendCharts /></el-icon>
-                      <div>
-                        <span class="item-title">到访统计</span>
-                        <span class="item-desc">历年到访趋势分析</span>
-                      </div>
-                    </div>
-                  </div>
-                </div>
-              </div>
-              <div class="menu-section">
-                <h3>系统管理</h3>
-                <div class="menu-items">
-                  <div class="menu-item" @click="switchPage('heritage-manage')">
-                    <div class="menu-item-content">
-                      <el-icon><Setting /></el-icon>
-                      <div>
-                        <span class="item-title">遗产管理</span>
-                        <span class="item-desc">设置与数据导入</span>
-                      </div>
-                    </div>
-                  </div>
-                </div>
-              </div>
-            </div>
+            <el-icon><List /></el-icon>
+            <span>遗产列表</span>
+          </div>
+          <!-- Tab按钮 - 地区统计 -->
+          <div
+            class="nav-category"
+            :class="{ active: currentPage === 'heritage-countries' }"
+            @click="switchPage('heritage-countries')"
+          >
+            <el-icon><Location /></el-icon>
+            <span>地区统计</span>
+          </div>
+          <!-- Tab按钮 - 到访统计 -->
+          <div
+            class="nav-category"
+            :class="{ active: currentPage === 'heritage-visit-stats' }"
+            @click="switchPage('heritage-visit-stats')"
+          >
+            <el-icon><TrendCharts /></el-icon>
+            <span>到访统计</span>
+          </div>
+          <!-- Tab按钮 - 遗产管理 -->
+          <div
+            class="nav-category"
+            :class="{ active: currentPage === 'heritage-manage' }"
+            @click="switchPage('heritage-manage')"
+          >
+            <el-icon><Setting /></el-icon>
+            <span>遗产管理</span>
           </div>
         </div>
       </div>
     </nav>
 
     <!-- 页面内容 -->
-    <main class="main-content" @click="activeCategory = ''">
+    <main class="main-content">
       <component :is="currentPageComponent" :page-type="pageType" />
     </main>
   </div>
@@ -88,7 +57,7 @@
 
 <script>
 import { ref, computed, markRaw } from 'vue'
-import { Star, ArrowDown, List, Location, TrendCharts } from '@element-plus/icons-vue'
+import { Star, ArrowDown, List, Location, TrendCharts, Setting } from '@element-plus/icons-vue'
 
 // 导入子页面组件
 import HeritageApp from './HeritageApp.vue'
@@ -107,12 +76,12 @@ export default {
     ArrowDown,
     List,
     Location,
-    TrendCharts
+    TrendCharts,
+    Setting
   },
   setup() {
     const currentPage = ref('heritage')
     const pageType = ref('')
-    const activeCategory = ref('')
 
     const pageComponents = {
       'heritage': markRaw(HeritageApp),
@@ -140,7 +109,6 @@ export default {
     })
 
     const switchPage = (pageId) => {
-      activeCategory.value = ''
       currentPage.value = pageId
       pageType.value = ''
 
@@ -176,7 +144,6 @@ export default {
     return {
       currentPage,
       pageType,
-      activeCategory,
       currentPageComponent,
       switchPage
     }
@@ -298,129 +265,33 @@ html, body {
   position: relative;
   display: flex;
   align-items: center;
+  justify-content: center;
+  gap: 6px;
   height: 100%;
-  padding: 0 20px;
+  padding: 0 16px;
   cursor: pointer;
-  transition: background 0.2s;
+  transition: background 0.2s, border-color 0.2s;
   border-bottom: 3px solid transparent;
-}
-
-.nav-category:hover,
-.nav-category.active {
-  background: rgba(255, 255, 255, 0.1);
-  border-bottom-color: #4da6ff;
-}
-
-.nav-category-label {
-  display: flex;
-  align-items: center;
-  gap: 8px;
   color: white;
   font-size: 14px;
   font-weight: 500;
+  white-space: nowrap;
 }
 
-.nav-category-label .arrow {
-  font-size: 12px;
-  transition: transform 0.2s;
+.nav-category:hover {
+  background: rgba(255, 255, 255, 0.1);
 }
 
-.nav-category.active .arrow {
-  transform: rotate(180deg);
+.nav-category.active {
+  background: rgba(255, 255, 255, 0.15);
+  border-bottom-color: #4da6ff;
 }
 
-/* 下拉菜单 */
-.dropdown-menu {
-  position: absolute;
-  top: 100%;
-  background: white;
-  box-shadow: 0 8px 30px rgba(0, 0, 0, 0.18);
-  border-radius: 0 0 12px 12px;
-  padding: 24px;
-  display: flex;
-  gap: 40px;
-  min-width: 480px;
-  z-index: 1001;
+.nav-category .el-icon {
+  font-size: 16px;
 }
 
-.dropdown-menu-left {
-  left: 0;
-}
-
-.dropdown-menu-center {
-  left: 50%;
-  transform: translateX(-50%);
-}
-
-.dropdown-menu-right {
-  right: 0;
-  left: auto;
-}
-
-.menu-section {
-  min-width: 200px;
-}
-
-.menu-section h3 {
-  font-size: 12px;
-  font-weight: 600;
-  color: var(--light-text);
-  text-transform: uppercase;
-  letter-spacing: 0.5px;
-  margin: 0 0 16px 0;
-  padding-bottom: 8px;
-  border-bottom: 2px solid var(--primary-color);
-}
-
-.menu-items {
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-}
-
-.menu-item {
-  border-radius: 10px;
-  cursor: pointer;
-  transition: all 0.2s ease;
-  border: 1px solid #e2e8f0;
-  background: #fafbfc;
-}
-
-.menu-item:hover {
-  background: white;
-  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.1);
-  transform: translateY(-2px);
-  border-color: var(--primary-color);
-}
-
-.menu-item-content {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  padding: 14px 16px;
-}
-
-.menu-item-content .el-icon {
-  font-size: 22px;
-  color: var(--primary-color);
-}
-
-.menu-item-content > div {
-  display: flex;
-  flex-direction: column;
-}
-
-.item-title {
-  font-size: 14px;
-  font-weight: 600;
-  color: var(--dark-text);
-}
-
-.item-desc {
-  font-size: 12px;
-  color: var(--light-text);
-  margin-top: 3px;
-}
+/* 下拉菜单 - 已移除，改用Tab按钮 */
 
 /* 主内容 */
 .main-content {

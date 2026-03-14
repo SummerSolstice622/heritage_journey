@@ -44,3 +44,6 @@ Thumbs.db
 # 其他
 .pytest_cache/
 *.log
+
+# Playwright MCP
+.playwright-mcp
