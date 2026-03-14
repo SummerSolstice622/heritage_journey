@@ -15,12 +15,12 @@ project_root = os.path.dirname(
 )
 os.environ["DB_PATH"] = os.path.join(project_root, "life_track.db")
 
-# Add backend to path - need to add parent directory for 'heritage' module
+# Add backend to path - need to add parent directory for 'backend' module
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 # Initialize the heritage container synchronously at module load time
 # This is critical for tests to work with xdist workers
-import heritage.container as container_module  # noqa: E402
+import container as container_module  # noqa: E402
 
 _loop = asyncio.new_event_loop()
 asyncio.set_event_loop(_loop)
