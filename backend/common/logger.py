@@ -1,6 +1,6 @@
 """
 公用日志模块
-为 fund 和 heritage 模块提供统一的日志功能
+为 heritage 模块提供统一的日志功能
 """
 
 import logging
@@ -61,19 +61,9 @@ def setup_logger(
 
 
 # 预配置的日志记录器
-def get_fund_logger() -> logging.Logger:
-    """获取基金模块日志记录器"""
-    return setup_logger("fund", log_file="logs/fund.log")
-
-
 def get_heritage_logger() -> logging.Logger:
     """获取遗产模块日志记录器"""
     return setup_logger("heritage", log_file="logs/heritage.log")
-
-
-def get_llm_logger() -> logging.Logger:
-    """获取 LLM 模块日志记录器"""
-    return setup_logger("llm", log_file="logs/llm.log")
 
 
 def get_app_logger() -> logging.Logger:
@@ -90,12 +80,8 @@ class LoggerMixin:
         """获取类对应的日志记录器"""
         if not hasattr(self, "_logger"):
             module = self.__class__.__module__
-            if "fund" in module:
-                self._logger = get_fund_logger()
-            elif "heritage" in module:
+            if "heritage" in module:
                 self._logger = get_heritage_logger()
-            elif "llm" in module:
-                self._logger = get_llm_logger()
             else:
                 self._logger = get_app_logger()
         return self._logger
